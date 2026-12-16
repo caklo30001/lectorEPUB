@@ -132,6 +132,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 <div class="lh" id="allH" hidden><h2 id="allT">Todos los libros</h2><button id="sortBtn" aria-label="Cambiar orden"></button><button id="fMore" aria-label="Renombrar o eliminar carpeta" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button></div>
 <div class="grid" id="grid"></div>
 <p class="small foot" id="footNote">Los libros, el progreso, los marcadores y los subrayados se guardan en este dispositivo.</p>
+<button id="errLink" hidden style="color:#d92d20;font-size:14px;padding:0;min-height:36px"></button>
 </main>
 
 <section id="reader" data-rt="claro" aria-label="Lector">
@@ -159,6 +160,12 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #col mark{color:inherit;border-radius:2px;cursor:pointer}
 #col mark[data-c=y]{background:rgb(255 210 0/.42)}#col mark[data-c=g]{background:rgb(70 200 100/.38)}#col mark[data-c=b]{background:rgb(70 140 255/.38)}#col mark[data-c=p]{background:rgb(255 80 150/.36)}
 #col mark.hit{background:rgb(47 111 237/.3);outline:2px solid var(--acc)}
+@media (pointer:coarse){#col{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+::highlight(lsel){background-color:rgb(47 111 237/.38)}
+#col mark.tsel{background:rgb(47 111 237/.38)}
+.hdl{position:fixed;z-index:21;width:44px;height:48px;margin-left:-22px;touch-action:none;display:block}
+.hdl::before{content:'';position:absolute;left:21px;top:-4px;width:2px;height:12px;background:var(--acc)}
+.hdl::after{content:'';position:absolute;left:12px;top:6px;width:20px;height:20px;border-radius:50%;background:var(--acc);box-shadow:0 1px 4px rgb(0 0 0/.3)}
 #col mark.hl.note{text-decoration:underline dotted;text-underline-offset:3px}
 #rbot{position:absolute;bottom:0;left:0;right:0;height:58px;padding:0 18px calc(env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:center;gap:2px}
 #rbot .ctl{transition:opacity .2s}
@@ -204,6 +211,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   <div class="ctl"><input type="range" id="slider" min="0" max="1000" value="0" aria-label="Progreso del libro"></div>
   <div class="info"><span id="chName"></span><span id="pInfo"></span></div>
 </footer>
+<div class="hdl" id="hdlS" hidden></div><div class="hdl" id="hdlE" hidden></div>
 <div id="hlbar" hidden>
   <button data-c="y" aria-label="Subrayar en amarillo"><i class="dot" style="background:#ffd23f"></i></button>
   <button data-c="g" aria-label="Subrayar en verde"><i class="dot" style="background:#5fcf7a"></i></button>
@@ -269,6 +277,21 @@ const IC={
   more:'<svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>'
 };
 const HLC={y:'#ffd23f',g:'#5fcf7a',b:'#6aa2ff',p:'#ff7aa8'};
+
+/* ---------- registro de errores (para poder enviarlos) ---------- */
+const ELOG_K='lector-errores';
+const scrub=v=>String(v??'').replace(/ya29\.[\w.-]+/g,'[token]').replace(/Bearer\s+\S+/g,'Bearer [token]').replace(/access_token=[^&\s]+/g,'access_token=[token]');
+function logErr(where,err,extra){
+  try{const L=JSON.parse(localStorage.getItem(ELOG_K)||'[]');
+    L.push({t:new Date().toISOString(),w:where,m:scrub(err?.message||err).slice(0,400),x:extra?scrub(extra).slice(0,300):undefined,st:err?.stack?scrub(err.stack).split('\n').slice(0,4).join(' | ').slice(0,400):undefined});
+    while(L.length>200)L.shift();localStorage.setItem(ELOG_K,JSON.stringify(L));if(typeof updErrLink==='function')updErrLink();
+  }catch(e){}
+}
+addEventListener('error',e=>logErr('error',e.error||e.message,(e.filename||'')+':'+(e.lineno||'')));
+addEventListener('unhandledrejection',e=>logErr('promesa',e.reason));
+{const ce=console.error.bind(console),cw=console.warn.bind(console);
+  console.error=(...a)=>{ce(...a);logErr('error',a.map(x=>x?.message||String(x)).join(' '),a.find(x=>x?.stack)?.stack)};
+  console.warn=(...a)=>{cw(...a);logErr('aviso',a.map(x=>x?.message||String(x)).join(' '))};}
 
 /* ---------- almacenamiento ---------- */
 let db=null;const mem={books:new Map(),files:new Map(),notes:new Map()};
@@ -387,14 +410,15 @@ function layout(){
   const sc=isSc();reader.classList.toggle('scroll',sc);
   W=pg.clientWidth;const H=pg.clientHeight;
   M=Math.max(MARG[set.margin]||26,Math.floor((W-700)/2));
-  if(sc){reader.style.setProperty('--ph',Math.max(120,H-48)+'px');col.style.width='';col.style.padding=`16px ${M}px 24px`;col.style.columnWidth='';col.style.columnGap='';pg.scrollLeft=0;pages=1;return}
+  if(sc){reader.style.setProperty('--ph',Math.max(120,H-48)+'px');col.style.width='';col.style.padding=`16px ${M}px 24px`;col.style.columnWidth='';col.style.columnGap='';pg.scrollLeft=0;pages=1;sampleCpp();return}
   pg.scrollTop=0;
   col.style.width=W+'px';col.style.padding=`12px ${M}px`;
   col.style.columnWidth=(W-2*M)+'px';col.style.columnGap=(2*M)+'px';
   reader.style.setProperty('--ph',Math.max(120,H-48)+'px');
   pages=Math.max(1,Math.ceil((pg.scrollWidth-M-1)/W));
+  sampleCpp();
 }
-function go(p){page=Math.max(0,Math.min(pages-1,p));pg.scrollLeft=page*W;updateInfo();saveProgress()}
+function go(p){p=Math.max(0,Math.min(pages-1,p));if(selUI.on){if(p!==page)clearSel();else setTimeout(paintSel,0)}page=Math.max(0,Math.min(pages-1,p));pg.scrollLeft=page*W;updateInfo();saveProgress()}
 function posFrac(){if(isSc()){const m=pg.scrollHeight-pg.clientHeight;return m>0?Math.min(1,pg.scrollTop/m):0}return pages?page/pages:0}
 const curPct=()=>pct(cur,isSc()?posFrac():(page+1)/pages);
 function setFrac(f,last){if(isSc()){const m=pg.scrollHeight-pg.clientHeight;pg.scrollTop=last?m:f*m;updateInfo();saveProgress()}else go(last?pages-1:Math.round(f*pages))}
@@ -447,15 +471,39 @@ function goHref(full){const k=full.indexOf('#');const p=k<0?full:full.slice(0,k)
 const pct=(ch,f)=>Math.min(1,(B.pre[ch]+f*B.sizes[ch])/B.total);
 function fromPct(x){const v=x*B.total;let ch=0;for(let i=0;i<B.pre.length;i++)if(B.pre[i]<=v)ch=i;return{ch,frac:Math.min(.999,(v-B.pre[ch])/B.sizes[ch])}}
 function bmHere(){const f=posFrac();return notes.find(n=>n.type==='bm'&&n.ch===cur&&(isSc()?Math.abs(n.frac-f)<.03:Math.round(n.frac*pages)===page))}
+/* páginas del libro: se cuentan los caracteres de cada capítulo y se calcula cuántos caben en una página con tus ajustes */
+function sampleCpp(){
+  if(!B)return;const L=(B.texts[cur]||'').length;if(!L)return;
+  let pgs=pages;if(isSc()){pgs=pg.scrollHeight/Math.max(1,pg.clientHeight)}
+  const sig=[set.size,set.font,set.lh,set.margin,set.mode,W,pg.clientHeight].join('|');
+  if(B.cppSig!==sig){B.cppSig=sig;B.cpp=0;B.cppW=0}
+  if(pgs<2.5&&B.cpp)return;
+  const c=L/Math.max(1,pgs-(isSc()?0:.5));const w=Math.min(L,40000);
+  B.cpp=B.cppW?(B.cpp*B.cppW+c*w)/(B.cppW+w):c;B.cppW+=w;
+}
+async function countBookText(){
+  const bk=B;if(!bk||bk.tlen)return;
+  if(Array.isArray(meta?.tlen)&&meta.tlen.length===bk.spine.length){bk.tlen=meta.tlen;updateInfo();return}
+  const t=[];for(let i=0;i<bk.spine.length;i++){if(B!==bk)return;t.push((await chText(i)).length);if(i%5===4)await new Promise(r=>setTimeout(r,0))}
+  bk.tlen=t;if(meta&&B===bk){meta.tlen=t;S.put('books',meta).catch(()=>{})}updateInfo();
+}
+function bookPages(){
+  if(!B?.tlen||!B.cpp)return null;
+  const per=i=>Math.max(1,Math.ceil(B.tlen[i]/B.cpp));
+  let before=0,total=0;for(let i=0;i<B.tlen.length;i++){const n=per(i);if(i<cur)before+=n;total+=n}
+  const chP=isSc()?per(cur):pages;const inCh=isSc()?Math.min(chP,1+Math.floor(posFrac()*chP)):page+1;
+  total+=chP-per(cur);return{cur:before+inCh,total};
+}
 function updateInfo(){
   const x=curPct();
   $('#slider').value=Math.round(x*1000);
   $('#chName').textContent=B.labels[cur]||meta.title;
-  $('#pInfo').textContent=isSc()?`${Math.round(x*100)} %`:`${page+1}/${pages} · ${Math.round(x*100)} %`;
+  const bp=bookPages();
+  $('#pInfo').textContent=bp?`Pág. ${bp.cur.toLocaleString('es')} de ${bp.total.toLocaleString('es')} · ${Math.round(x*100)} %`:isSc()?`${Math.round(x*100)} %`:`${page+1}/${pages} · ${Math.round(x*100)} %`;
   const on=!!bmHere();$('#bMark').classList.toggle('on',on);$('#bMark').setAttribute('aria-pressed',on);$('#ribbon').hidden=!on;
 }
 let svT;function saveProgress(){clearTimeout(svT);svT=setTimeout(flush,500)}
-function flush(){if(!B||!meta)return;meta.progress={ch:cur,frac:posFrac(),pct:curPct()};meta.opened=Date.now();meta.mtime=Date.now();syncSoon(20000);return S.put('books',meta).catch(()=>{})}
+function flush(){if(!B||!meta)return;const bp=bookPages();if(bp)meta.pagesEst=bp.total;meta.progress={ch:cur,frac:posFrac(),pct:curPct()};meta.opened=Date.now();meta.mtime=Date.now();syncSoon(20000);return S.put('books',meta).catch(()=>{})}
 
 async function openBook(id){
   try{
@@ -470,6 +518,7 @@ async function openBook(id){
     if(location.hash!=='#leyendo'){location.hash='leyendo';pushedHash=true}
     const p=meta.progress||{ch:0,frac:0};
     await openChapter(Math.min(p.ch,B.spine.length-1),{frac:p.frac});
+    countBookText();
   }catch(e){console.error(e);toast('No se pudo abrir este EPUB');closeReader()}
 }
 function closeReader(){
@@ -492,13 +541,15 @@ function pageSnippet(){
 let swiped=false,tx0=null,ty0=0;
 pg.addEventListener('touchstart',e=>{if(e.touches.length===1){tx0=e.touches[0].clientX;ty0=e.touches[0].clientY}},{passive:true});
 pg.addEventListener('touchend',e=>{if(tx0==null)return;const dx=e.changedTouches[0].clientX-tx0,dy=e.changedTouches[0].clientY-ty0;tx0=null;
-  if(!getSelection().isCollapsed)return;
+  if(!getSelection().isCollapsed||selUI.on||justSel)return;
   if(isSc()){if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*2){swiped=true;setTimeout(()=>swiped=false,450);chapterSwipe(dx<0?1:-1)}return}
   if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){swiped=true;setTimeout(()=>swiped=false,450);dx<0?next():prev()}},{passive:true});
 function chapterSwipe(d){const t=cur+d;if(t<0){toast('Estás en el primer capítulo');return}if(t>=B.spine.length){toast('Fin del libro');return}
   col.animate?.([{opacity:1,transform:'translateX(0)'},{opacity:0,transform:`translateX(${-d*40}px)`}],{duration:140});
   openChapter(t,{frac:0}).then(()=>col.animate?.([{opacity:0,transform:`translateX(${d*40}px)`},{opacity:1,transform:'translateX(0)'}],{duration:180}))}
 pg.addEventListener('click',e=>{
+  if(justSel)return;
+  if(selUI.on){clearSel();return}
   if(swiped||!getSelection().isCollapsed)return;
   const cb=e.target.closest('.chbtn');if(cb){openChapter(+cb.dataset.ch,cb.dataset.last?{last:true}:{frac:0});return}
   const a=e.target.closest('a');
@@ -518,10 +569,59 @@ document.addEventListener('keydown',e=>{
 addEventListener('resize',()=>{if(B)relayoutSoon()});
 document.fonts?.ready.then(()=>{if(B)relayout()});
 
+/* selección precisa (pantallas táctiles): pulsación larga = una palabra; arrastrar = palabra por palabra; tiradores para ajustar */
+const selUI={on:false,s:0,e:0,anchor:null,drag:null};
+let lpT=0,lpX=0,lpY=0,lpActive=false,justSel=false;
+const HAS_HL=typeof Highlight!=='undefined'&&!!CSS.highlights;
+function rangeFromOffsets(s,e){let a=0,started=false;const r=document.createRange();
+  for(const n of textNodes(col)){const L=n.data.length;if(!started&&s<=a+L&&s>=a){r.setStart(n,s-a);started=true}if(started&&e<=a+L){r.setEnd(n,e-a);return r}a+=L}return null}
+function wordBounds(x,y){
+  const r=document.caretRangeFromPoint?.(x,y);if(!r||!col.contains(r.startContainer)||r.startContainer.nodeType!==3)return null;
+  const n=r.startContainer,t=n.data;let a=r.startOffset,b=a;const W=/[\p{L}\p{N}'’-]/u;
+  while(a>0&&W.test(t[a-1]))a--;while(b<t.length&&W.test(t[b]))b++;
+  const base=offsetOf(n,0);return b>a?{s:base+a,e:base+b}:{s:base+r.startOffset,e:base+r.startOffset};
+}
+function paintSel(){
+  const r=rangeFromOffsets(selUI.s,selUI.e);if(!r)return;
+  if(HAS_HL)CSS.highlights.set('lsel',new Highlight(r));else{col.querySelectorAll('mark.tsel').forEach(m=>m.replaceWith(...m.childNodes));col.normalize();wrap(selUI.s,selUI.e,'tsel')}
+  const rr=rangeFromOffsets(selUI.s,selUI.e);const rects=[...rr.getClientRects()].filter(x=>x.width>0);
+  if(rects.length){const f=rects[0],l=rects[rects.length-1];
+    Object.assign($('#hdlS').style,{left:f.left+'px',top:f.bottom+'px'});Object.assign($('#hdlE').style,{left:l.right+'px',top:l.bottom+'px'})}
+  lastSel={s:selUI.s,e:selUI.e,text:rr.toString()};
+}
+function showSelUI(){$('#hdlS').hidden=$('#hdlE').hidden=false;$('#hlbar').hidden=false;clearTimeout(hideT)}
+function clearSel(){
+  if(HAS_HL)CSS.highlights.delete('lsel');else{col.querySelectorAll('mark.tsel').forEach(m=>m.replaceWith(...m.childNodes));col.normalize()}
+  selUI.on=false;selUI.drag=null;$('#hdlS').hidden=$('#hdlE').hidden=true;$('#hlbar').hidden=true;lastSel=null;
+}
+function extendTo(x,y){const w=wordBounds(x,y);if(!w)return;const A=selUI.anchor;
+  if(w.s>=A.s){selUI.s=A.s;selUI.e=Math.max(w.e,A.e)}else{selUI.s=w.s;selUI.e=A.e}paintSel()}
+pg.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1){clearTimeout(lpT);return}
+  const t=e.touches[0];lpX=t.clientX;lpY=t.clientY;clearTimeout(lpT);
+  lpT=setTimeout(()=>{const w=wordBounds(lpX,lpY);if(!w||w.e<=w.s)return;
+    lpActive=true;selUI.on=true;selUI.anchor=w;selUI.s=w.s;selUI.e=w.e;paintSel();$('#hlbar').hidden=true;try{navigator.vibrate?.(12)}catch(err){}},420);
+},{passive:true});
+pg.addEventListener('touchmove',e=>{const t=e.touches[0];
+  if(lpActive){e.preventDefault();extendTo(t.clientX,t.clientY);return}
+  if(Math.hypot(t.clientX-lpX,t.clientY-lpY)>10)clearTimeout(lpT);
+},{passive:false});
+pg.addEventListener('touchend',()=>{clearTimeout(lpT);if(lpActive){lpActive=false;justSel=true;setTimeout(()=>justSel=false,450);showSelUI()}},{passive:true});
+pg.addEventListener('touchcancel',()=>{clearTimeout(lpT);lpActive=false});
+pg.addEventListener('contextmenu',e=>{if(selUI.on||matchMedia('(pointer:coarse)').matches)e.preventDefault()});
+for(const id of ['hdlS','hdlE']){const h=$('#'+id);
+  h.addEventListener('touchstart',e=>{e.preventDefault();selUI.drag=id==='hdlS'?'s':'e';$('#hlbar').hidden=true},{passive:false});
+  h.addEventListener('touchmove',e=>{e.preventDefault();const t=e.touches[0];const w=wordBounds(t.clientX,t.clientY-30);if(!w)return;
+    if(selUI.drag==='s'){selUI.s=Math.min(w.s,selUI.e-1);if(w.s>=selUI.e){selUI.s=selUI.e;selUI.e=w.e;selUI.drag='e'}}
+    else{selUI.e=Math.max(w.e,selUI.s+1);if(w.e<=selUI.s){selUI.e=selUI.s;selUI.s=w.s;selUI.drag='s'}}
+    paintSel()},{passive:false});
+  h.addEventListener('touchend',e=>{e.preventDefault();selUI.drag=null;showSelUI()},{passive:false});
+}
+
 /* subrayar */
 let lastSel=null,hideT;
 document.addEventListener('selectionchange',()=>{
-  if(!B)return;const s=getSelection();
+  if(!B||selUI.on)return;const s=getSelection();
   if(s.rangeCount&&!s.isCollapsed){const r=s.getRangeAt(0);
     if(col.contains(r.commonAncestorContainer)){const a=offsetOf(r.startContainer,r.startOffset),b=offsetOf(r.endContainer,r.endOffset);
       if(b>a){clearTimeout(hideT);lastSel={s:a,e:b,text:r.toString()};$('#hlbar').hidden=false;return}}}
@@ -529,9 +629,9 @@ document.addEventListener('selectionchange',()=>{
 });
 $('#hlbar').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||!lastSel)return;const s=lastSel;
-  if(b.dataset.a==='dict'){lastSel=null;$('#hlbar').hidden=true;const ctx=sentenceAt(s.s,s.e);getSelection().removeAllRanges();sheetDict(s.text,ctx);return}
-  if(b.dataset.a==='copy'){try{await navigator.clipboard.writeText(s.text);toast('Texto copiado')}catch(err){toast('No se pudo copiar')}return}
-  lastSel=null;$('#hlbar').hidden=true;getSelection().removeAllRanges();
+  if(b.dataset.a==='dict'){const ctx=sentenceAt(s.s,s.e);clearSel();getSelection().removeAllRanges();sheetDict(s.text,ctx);return}
+  if(b.dataset.a==='copy'){try{await navigator.clipboard.writeText(s.text);toast('Texto copiado')}catch(err){toast('No se pudo copiar')}clearSel();return}
+  clearSel();getSelection().removeAllRanges();
   const n={id:uid(),book:B.id,type:'hl',ch:cur,s:s.s,e:s.e,text:s.text.replace(/\s+/g,' ').trim().slice(0,800),color:b.dataset.c,note:'',frac:posFrac(),t:Date.now()};
   notes.push(n);paintHl(n);await putNote(n);
   toast('Subrayado guardado');
@@ -647,6 +747,19 @@ sheet.addEventListener('click',async e=>{
   if(d.savehl){const n=notes.find(x=>x.id===d.savehl);if(!n)return;n.note=$('#hlNote').value.trim();col.querySelectorAll(`mark[data-id="${n.id}"]`).forEach(m=>m.classList.toggle('note',!!n.note));await putNote(n);closeSheet();toast('Nota guardada');return}
   if(d.delhl){await delNote(d.delhl);closeSheet();toast('Subrayado eliminado');return}
   if(d.askdel){sheetAskDel(d.askdel);return}
+  if(d.editbook){const b=await S.get('books',d.editbook);if(!b)return;
+    openSheet('edit',head('Editar libro')+`<form id="edForm" style="margin-top:8px"><label class="small" for="edT">Título</label><input type="search" id="edT" maxlength="200" autocomplete="off" value="${esc(b.title)}" style="margin:4px 0 12px"><label class="small" for="edA">Autor</label><input type="search" id="edA" maxlength="200" autocomplete="off" value="${esc(b.author||'')}" placeholder="Autor desconocido" style="margin-top:4px"></form>
+    <div class="acts2" style="margin-top:14px"><button class="btn" data-edsave="${esc(b.id)}">Guardar</button><button class="btn alt" data-more2="${esc(b.id)}">Cancelar</button></div>
+    <p class="small">El cambio se ve en todos tus dispositivos. El archivo del libro no se modifica; en Drive se renombra para que lo reconozcas.</p>`);
+    $('#edForm').onsubmit=e=>{e.preventDefault();sheet.querySelector('[data-edsave]').click()};$('#edT').focus();return}
+  if(d.more2){sheetBook(d.more2);return}
+  if(d.edsave){const b=await S.get('books',d.edsave);if(!b)return;const t=$('#edT').value.replace(/\s+/g,' ').trim(),a=$('#edA').value.replace(/\s+/g,' ').trim();
+    if(!t){toast('El título no puede quedar vacío');$('#edT').focus();return}
+    if(!b.origKey)b.origKey=bookKey(b.title,b.author,b.size);
+    b.title=t;b.author=a;b.mtime=Date.now();await S.put('books',b);
+    if(B&&B.id===b.id&&meta){meta.title=t;meta.author=a;$('#rtitle').textContent=t}
+    if(b.driveId&&driveOn())api(`files/${b.driveId}?fields=id`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:safeName(t)+'.epub'})}).catch(()=>{});
+    syncSoon(1500);renderLib();toast('Cambios guardados');sheetBook(b.id);return}
   if(d.delbook){const b=await S.get('books',d.delbook);let note='';if(b?.src&&$('#delOrigOne')?.checked){note=await delOriginal(b)?' y del teléfono':' (no se pudo borrar el archivo del teléfono)'}await delBook(d.delbook,note);closeSheet();return}
   if(d.delorig){const b=await S.get('books',d.delorig);if(await delOriginal(b)){toast('Archivo original borrado del teléfono. Sigue en Drive.');sheetBook(b.id)}else toast('No se pudo borrar el archivo. Revisa el permiso de la carpeta.');return}
   if('unloadok' in d){const orig=$('#unOrig')?.checked;let k=0,o=0,f=0;closeSheet();for(const b of await S.all('books')){if(!b.driveId||(B&&B.id===b.id))continue;if(!await verifyRemote(b).catch(()=>false)){f++;continue}if(isLocal(b)){await S.del('files',b.id).catch(()=>{});b.local=false;await S.put('books',b);k++}if(orig&&b.src){if(await delOriginal(b))o++;else f++}}
@@ -677,6 +790,10 @@ sheet.addEventListener('click',async e=>{
   if('dconn' in d){try{await getToken(true);lsSet('lector-drive','1');toast('Conectado con Google Drive');sheetDrive();sync(false)}catch(e){toast('No se pudo conectar: '+e.message)}return}
   if('dsync' in d){try{await getToken(true)}catch(e){}sync(true);sheetDrive();return}
   if('dcheck' in d){closeSheet();checkDrive();return}
+  if('errs' in d){sheetErrors();return}
+  if('errcopy' in d){const t=await errReport();try{await navigator.clipboard.writeText(t);toast('Copiado. Pégalo en el chat.')}catch(e){toast('No se pudo copiar')}return}
+  if('errclear' in d){try{localStorage.removeItem(ELOG_K)}catch(e){}updErrLink();sheetErrors();return}
+  if('dclean' in d){closeSheet();cleanDrive();return}
   if('ddisc' in d){lsSet('lector-drive','0');DRV.token=null;try{localStorage.removeItem('lector-tok')}catch(e){}try{google.accounts.oauth2.revoke?.(DRV.cid,()=>{})}catch(e){}updDriveBtn();sheetDrive();toast('Desconectado. Tus libros siguen en este teléfono y en Drive.');return}
   if('dcid' in d){DRV.cid='';lsSet('lector-gcid','');sheetDrive();return}
   if('dcopy' in d){try{await navigator.clipboard.writeText(location.origin);toast('Copiado')}catch(e){toast('Cópialo manualmente')}return}
@@ -742,10 +859,10 @@ async function renderLib(){
 }
 async function sheetBook(id){
   const b=await S.get('books',id);if(!b)return;const mine=b.folders||[];
-  openSheet('book',head(b.title)+`<p class="small" style="margin:0 0 12px">${esc(b.author||'Autor desconocido')} · ${Math.round((b.progress?.pct||0)*100)} % leído</p>
+  openSheet('book',head(b.title)+`<p class="small" style="margin:0 0 12px">${esc(b.author||'Autor desconocido')} · ${Math.round((b.progress?.pct||0)*100)} % leído${b.pagesEst?` · unas ${b.pagesEst.toLocaleString('es')} páginas`:''}</p>
   <div class="opt"><span>Carpetas</span><div class="seg">${folders.map(f=>`<button data-fsel="${esc(f.id)}" data-book="${esc(id)}" class="${mine.includes(f.id)?'on':''}">${mine.includes(f.id)?'✓ ':''}${esc(f.name)}</button>`).join('')}<button data-newfolder data-book="${esc(id)}">+ Nueva carpeta</button></div></div>
   ${driveOn()||b.driveId?`<div class="opt"><span>Almacenamiento</span><p style="margin:0 0 8px;font-size:15px">${isLocal(b)?(b.driveId?'En este teléfono y en Drive':(b.upErr?'Solo en este teléfono: aún no se pudo subir a Drive':'Solo en este teléfono (se subirá a Drive al sincronizar)')):'Solo en Drive: se descarga al abrirlo'}${b.size?` · ${(b.size/1048576).toFixed(1)} MB`:''}</p>${b.upErr&&!b.driveId?`<p class="small" style="margin:-4px 0 8px;color:#d92d20">Error: ${esc(b.upErr)}</p>`:''}${b.src?`<p class="small" style="margin:-4px 0 8px">Archivo original en el teléfono: ${esc(b.src.path)}</p>`:''}<div class="seg">${isLocal(b)&&b.driveId?`<button data-unload="${esc(id)}">Quitar la copia de la app</button>`:''}${b.src&&b.driveId?`<button data-delorig="${esc(id)}">Borrar el archivo original</button>`:''}${!isLocal(b)&&b.driveId?`<button data-dl="${esc(id)}">Descargar para leer sin conexión</button>`:''}</div></div>`:''}
-  <div class="acts2" style="margin-top:14px"><button class="btn" data-openbook="${esc(id)}">Abrir</button><button class="btn alt danger" data-askdel="${esc(id)}">${IC.trash}Eliminar de la biblioteca</button></div>`);
+  <div class="acts2" style="margin-top:14px"><button class="btn" data-openbook="${esc(id)}">Abrir</button><button class="btn alt" data-editbook="${esc(id)}">Editar título y autor</button><button class="btn alt danger" data-askdel="${esc(id)}">${IC.trash}Eliminar de la biblioteca</button></div>`);
 }
 async function sheetAskDel(id){
   const b=await S.get('books',id);if(!b)return;
@@ -792,6 +909,7 @@ async function delBook(id,note){
   toast('Libro eliminado'+(note||''));renderLib();
 }
 const bookKey=(t,a,z)=>(t+'|'+(a||'')+'|'+(z||0)).toLowerCase();
+const keyOf=b=>b.origKey||bookKey(b.title,b.author,b.size);
 async function makeThumb(blob){
   try{const u=URL.createObjectURL(blob);const im=new Image();im.src=u;await im.decode();
     const w=180,ar=im.naturalWidth&&im.naturalHeight?im.naturalHeight/im.naturalWidth:1.5,h=Math.round(w*ar);
@@ -805,14 +923,14 @@ async function addBuf(buf,fl,keys){
   const rid=keys?.reuse?.get(k);if(rid)keys.reuse.delete(k);
   const id=rid||uid();let thumb=null;
   if(p.coverPath){const f=p.rd(p.coverPath);if(f)thumb=await makeThumb(new Blob([await f.async('uint8array')],{type:mimeOf(p.coverPath)}))}
-  const old=rid?await S.get('books',rid):null;
-  const m=old?{...old,thumb:thumb||old.thumb,size,local:true,driveId:null,broken:false,upErr:null,mtime:Date.now()}:{id,title:p.title,author:p.author,cover:null,thumb,added:Date.now(),opened:0,progress:null,folders:fl||[],size,local:true,mtime:Date.now()};
+  const old=rid?await S.get('books',rid):null;if(old?.driveId)trashLater(old.driveId);
+  const m=old?{...old,thumb:thumb||old.thumb,size,local:true,driveId:null,broken:false,upErr:null,mtime:Date.now()}:{id,title:p.title,author:p.author,cover:null,thumb,added:Date.now(),opened:0,progress:null,folders:fl||[],size,local:true,mtime:Date.now(),origKey:k};
   await S.put('files',buf,id);await S.put('books',m);syncSoon(3000);return {id,k};
 }
 let imp=null,wakeLock=null;
 function showImp(){const e=$('#imp');if(!imp){e.hidden=true;return}e.hidden=false;
   const pc=imp.n?Math.round(imp.i/imp.n*100):0;
-  e.innerHTML=`<div class="r"><b>${imp.check?(imp.done?'Revisión de Drive terminada':`Comprobando ${imp.i} de ${imp.n}`):imp.done?'Importación terminada':`Importando ${imp.i} de ${imp.n}`}</b>${imp.done?'<button data-impok>Cerrar</button>':imp.wait?'<button class="btn" data-impgo>Toca para continuar</button>':'<button data-impstop>Detener</button>'}</div><p>${esc(imp.msg||'')}</p><div class="bar"><i style="width:${pc}%"></i></div>${imp.check?'':`<p>${imp.ok} ${imp.ok===1?'añadido':'añadidos'}`}${imp.check?'<p style="display:none">':''}${imp.dup?` · ${imp.dup} ya estaban (no se duplicaron)`:''}${imp.bad?` · ${imp.bad} con error`:''}${imp.skip?` · ${imp.skip} no eran EPUB (ignorados)`:''}${imp.up?` · ${imp.up} ${imp.up===1?'subido':'subidos'} a Drive`:''}${imp.del?` · ${imp.del} borrados del teléfono`:''}${imp.delErr?` · ${imp.delErr} no se pudieron borrar`:''}</p>${imp.done&&imp.dups.length?`<details><summary>Ver los ${imp.dups.length} que ya estaban</summary><ul>${imp.dups.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}`}
+  e.innerHTML=`<div class="r"><b>${imp.check?(imp.done?(imp.title?imp.title+': terminado':'Revisión de Drive terminada'):`Comprobando ${imp.i} de ${imp.n}`):imp.done?'Importación terminada':`Importando ${imp.i} de ${imp.n}`}</b>${imp.done?'<button data-impok>Cerrar</button>':imp.wait?'<button class="btn" data-impgo>Toca para continuar</button>':'<button data-impstop>Detener</button>'}</div><p>${esc(imp.msg||'')}</p><div class="bar"><i style="width:${pc}%"></i></div>${imp.check?'':`<p>${imp.ok} ${imp.ok===1?'añadido':'añadidos'}`}${imp.check?'<p style="display:none">':''}${imp.dup?` · ${imp.dup} ya estaban (no se duplicaron)`:''}${imp.bad?` · ${imp.bad} con error`:''}${imp.skip?` · ${imp.skip} no eran EPUB (ignorados)`:''}${imp.up?` · ${imp.up} ${imp.up===1?'subido':'subidos'} a Drive`:''}${imp.del?` · ${imp.del} borrados del teléfono`:''}${imp.delErr?` · ${imp.delErr} no se pudieron borrar`:''}</p>${imp.done&&imp.dups.length?`<details><summary>Ver los ${imp.dups.length} que ya estaban</summary><ul>${imp.dups.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}`}
 async function addFiles(files,delOrig){
   if(imp&&!imp.done){toast('Ya hay una importación en curso');return}
   const batch=files.length>5;const toDrive=driveOn();delOrig=!!delOrig&&toDrive;
@@ -820,12 +938,12 @@ async function addFiles(files,delOrig){
   if(toDrive&&await getToken(false)){imp.msg='Revisando tu biblioteca en Drive para no duplicar…';showImp();await sync(false);while(syncing)await new Promise(r=>setTimeout(r,300))}
   try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}
   const allB=await S.all('books').catch(()=>[]);
-  const keys=new Map(allB.filter(b=>!b.broken).map(b=>[bookKey(b.title,b.author,b.size),!!b.driveId]));
-  keys.reuse=new Map(allB.filter(b=>b.broken).map(b=>[bookKey(b.title,b.author,b.size),b.id]));
+  const keys=new Map(allB.filter(b=>!b.broken).map(b=>[keyOf(b),!!b.driveId]));
+  keys.reuse=new Map(allB.filter(b=>b.broken).map(b=>[keyOf(b),b.id]));
   const fl=curF!=='all'?[curF]:[];
   const tryDel=async it=>{if(!delOrig||!it.del)return false;try{await it.del();imp.del++;return true}catch(e){console.error(e);imp.delErr++;return false}};
   const linkSrc=async(id,it)=>{if(!it.dir||!id)return;const b=await S.get('books',id);if(!b)return;b.src={dir:it.dir,name:it.fname,path:it.name};await S.put('books',b).catch(()=>{})};
-  const kid=new Map((await S.all('books').catch(()=>[])).map(b=>[bookKey(b.title,b.author,b.size),b.id]));
+  const kid=new Map((await S.all('books').catch(()=>[])).map(b=>[keyOf(b),b.id]));
   for(const f of files){
     const it=f instanceof File?{name:f.name,file:f}:f;
     if(imp.stop)break;imp.i++;imp.msg=it.name;showImp();
@@ -864,10 +982,10 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.15-f';
+const APP_V='2026.12.16-a';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
-  openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V}</p>
+  openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
   <div class="list"><button class="it" data-pickfiles style="flex-direction:column;align-items:flex-start"><b>Elegir archivos</b><span class="small">Selecciona uno o varios .epub.</span></button>
   ${canDir()?`<button class="it" data-pickdir style="flex-direction:column;align-items:flex-start"><b>Elegir una carpeta</b><span class="small">Añade todos los .epub de la carpeta y sus subcarpetas.</span></button>`:`<div class="it" style="flex-direction:column;align-items:flex-start;opacity:.6"><b>Elegir una carpeta (no disponible)</b><span class="small">Tu navegador no permite elegir carpetas${chromeV()?` (Chrome ${chromeV()})`:''}. Actualiza Chrome desde Play Store; si sigue sin aparecer, tu teléfono no lo admite. Puedes usar «Elegir archivos» y luego borrar los originales con la app Archivos.</span></div>`}</div>
   <label class="opt" style="display:flex;gap:12px;align-items:flex-start;border:0;cursor:pointer"><input type="checkbox" id="delOrig" ${del?'checked':''} ${on&&canDir()?'':'disabled'} style="width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--acc)"><span style="margin:0;font-size:15px;color:var(--ink)">Borrar del teléfono los archivos originales cuando ya estén guardados en Drive<br><span class="small">${!canDir()?'Necesita «Elegir una carpeta», que tu navegador no admite.':on?'Solo con «Elegir una carpeta». Android te pedirá permiso para modificar esa carpeta. Cada archivo se borra solo después de confirmar que está en tu Drive.':'Conecta Google Drive (la nube de arriba) para usar esta opción.'}</span></span></label>`);
@@ -1111,14 +1229,59 @@ async function verifyRemote(b){
   // comprueba que la copia en Drive existe y está completa (mismo tamaño que el libro original)
   if(!b?.driveId)return false;
   try{const j=await (await api(`files/${b.driveId}?fields=size,trashed`)).json();const z=+j.size||0;
-    if(j.trashed)return false;return b.size?z===b.size:z>1000}
+    if(j.trashed)return false;const ok=b.size?z===b.size:z>1000;if(!ok)logErr('verificación',`Copia en Drive incompleta: «${b.title}» tiene ${z} bytes en Drive y ${b.size||'?'} en el teléfono`);return ok}
   catch(e){if(e.auth)throw e;return false}
 }
 const safeName=t=>(t||'libro').replace(/[\\/:*?"<>|]+/g,' ').slice(0,120).trim()||'libro';
+async function sameInDrive(name,parent,size){
+  const q=`name='${qv(name)}' and '${parent}' in parents and trashed=false`;
+  const r=await api('files?q='+encodeURIComponent(q)+'&fields=files(id,size)&spaces=drive&pageSize=20');
+  return ((await r.json()).files||[]).find(f=>+f.size===size)?.id||null;
+}
+async function listFolder(parent){
+  const out=[];let tok='';
+  do{const q=`'${parent}' in parents and trashed=false`;
+    const r=await api('files?q='+encodeURIComponent(q)+'&fields=nextPageToken,files(id,name,size)&spaces=drive&pageSize=1000'+(tok?'&pageToken='+encodeURIComponent(tok):''));
+    const j=await r.json();out.push(...(j.files||[]));tok=j.nextPageToken||''}while(tok);
+  return out;
+}
+const trashLater=id=>{if(!id)return;const tr=lsGet('lector-papelera',[]);if(!tr.includes(id))tr.push(id);lsSet('lector-papelera',JSON.stringify(tr))};
+async function cleanDrive(){
+  try{await getToken(true)}catch(e){toast('Conecta Google Drive primero');return}
+  imp={n:1,i:0,ok:0,dup:0,bad:0,up:0,del:0,delErr:0,dups:[],msg:'Leyendo la carpeta de libros en Drive…',check:true,title:'Limpiando Drive'};showImp();
+  try{
+    const ids=await ensureIds();const files=await listFolder(ids.books);
+    const books=await S.all('books');const byId=new Map(files.map(f=>[f.id,f]));
+    const used=new Set();let relinked=0,trashed=0,added=0;
+    const nameOf=b=>safeName(b.title)+'.epub';
+    // 1) libros cuya copia en Drive falta o está incompleta: buscar otra copia buena con el mismo nombre
+    for(const b of books){
+      const f=b.driveId&&byId.get(b.driveId);
+      if(f&&(!b.size||+f.size===b.size)){used.add(f.id);continue}
+      const good=files.find(x=>!used.has(x.id)&&x.name===nameOf(b)&&b.size&&+x.size===b.size);
+      if(good){b.driveId=good.id;b.broken=false;b.upErr=null;b.mtime=Date.now();await S.put('books',b);used.add(good.id);relinked++}
+    }
+    // 2) archivos que no usa ningún libro: repetidos o incompletos a la papelera; los únicos y sanos se añaden a la biblioteca
+    imp.n=files.length;
+    for(const f of files){
+      imp.i++;if(imp.i%25===0){imp.msg=`Revisando ${imp.i} de ${files.length}…`;showImp()}
+      if(used.has(f.id))continue;
+      const twin=files.find(x=>x.id!==f.id&&x.name===f.name&&x.size===f.size&&(used.has(x.id)||x.id<f.id));
+      const book=books.find(b=>nameOf(b)===f.name);
+      const shell=(+f.size||0)<1000||(book&&book.size&&+f.size!==book.size&&files.some(x=>x.name===f.name&&+x.size===book.size));
+      if(twin||shell){try{await api(`files/${f.id}?fields=id`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})});trashed++}catch(e){if(e.auth)throw e}continue}
+      if(!book){const nb={id:uid(),title:f.name.replace(/\.epub$/i,''),author:'',cover:null,thumb:null,added:Date.now(),opened:0,progress:null,folders:[],size:+f.size||0,local:false,driveId:f.id,mtime:Date.now()};await S.put('books',nb);used.add(f.id);added++}
+    }
+    imp.done=true;imp.msg=`Listo: ${trashed} ${trashed===1?'archivo repetido o incompleto enviado':'archivos repetidos o incompletos enviados'} a la papelera de Drive${relinked?` · ${relinked} ${relinked===1?'libro reconectado':'libros reconectados'} con su copia buena`:''}${added?` · ${added} ${added===1?'libro que estaba solo en Drive añadido':'libros que estaban solo en Drive añadidos'} a tu biblioteca`:''}.`;
+  }catch(e){imp.done=true;imp.msg=e.auth?'Google pide reconectar. Toca la nube y vuelve a intentarlo.':'No se pudo terminar: '+(e.message||e)}
+  showImp();renderLib();syncSoon(1500);
+}
 async function uploadBook(id){
   const b=await S.get('books',id);if(!b||b.driveId)return;const buf=await S.get('files',id);if(!buf)throw new Error('El archivo ya no está guardado en la app. Vuelve a añadir el libro.');
-  const ids=await ensureIds();
-  b.driveId=await uploadNew(safeName(b.title)+'.epub',ids.books,new Blob([buf],{type:'application/epub+zip'}),'application/epub+zip');
+  const ids=await ensureIds();const name=safeName(b.title)+'.epub';
+  // si ya hay en Drive un archivo igual (mismo nombre y tamaño), se reutiliza en vez de subir otro
+  const same=await sameInDrive(name,ids.books,buf.byteLength).catch(e=>{if(e.auth)throw e;return null});
+  b.driveId=same||await uploadNew(name,ids.books,new Blob([buf],{type:'application/epub+zip'}),'application/epub+zip');
   b.mtime=Date.now();delete b.upErr;await S.put('books',b);
 }
 async function fetchBook(m){
@@ -1134,7 +1297,7 @@ async function fetchBook(m){
 
 let syncing=false,syncAgain=false,syncT=0,needAuth=false,syncErr='',lastUp='';
 function syncSoon(ms=8000){if(!driveOn())return;clearTimeout(syncT);syncT=setTimeout(()=>sync(false),ms)}
-const pickSync=b=>({title:b.title,author:b.author||'',added:b.added||0,opened:b.opened||0,progress:b.progress||null,folders:b.folders||[],mtime:b.mtime||0,driveId:b.driveId||null,size:b.size||0});
+const pickSync=b=>({title:b.title,author:b.author||'',added:b.added||0,opened:b.opened||0,progress:b.progress||null,folders:b.folders||[],mtime:b.mtime||0,driveId:b.driveId||null,size:b.size||0,...(b.origKey?{origKey:b.origKey}:{})});
 async function sync(interactive){
   if(!driveOn())return;
   if(syncing){syncAgain=true;return}
@@ -1253,13 +1416,30 @@ function sheetDrive(){
   else if(!on){body=`<p>Todo listo. Conecta tu cuenta para empezar a sincronizar. Se creará la carpeta <b>Lector EPUB</b> en tu Drive.</p><div class="acts2"><button class="btn" data-dconn>Conectar Google Drive</button><button class="btn alt" data-dcid>Cambiar ID de cliente</button></div>`}
   else{body=`<div class="dstat">${syncing?SYNC_SVG:DRIVE_SVG}<div>${syncing?'Sincronizando…':needAuth?'Google pide volver a conectar.':syncErr?'Error: '+esc(syncErr):'Sincronizado '+ago(last)}</div></div>
   <p class="small" style="margin-top:0">Se sincronizan los libros, el progreso, los marcadores, los subrayados con notas y las carpetas, en la carpeta «Lector EPUB» de tu Drive. Los libros que no están en este teléfono se descargan al abrirlos.</p>
-  <div class="acts2"><button class="btn" data-dsync>${needAuth?'Reconectar y sincronizar':'Sincronizar ahora'}</button><button class="btn alt" data-dcheck>Comprobar libros en Drive</button><button class="btn alt" data-ddisc>Desconectar</button></div>
-  <p class="small">«Comprobar» revisa que cada libro en Drive esté completo. Si alguno está dañado y la app todavía tiene su copia, lo vuelve a subir.</p>`}
+  <div class="acts2"><button class="btn" data-dsync>${needAuth?'Reconectar y sincronizar':'Sincronizar ahora'}</button><button class="btn alt" data-dcheck>Comprobar libros en Drive</button><button class="btn alt" data-dclean>Limpiar repetidos en Drive</button><button class="btn alt" data-errs>Registro de errores</button><button class="btn alt" data-ddisc>Desconectar</button></div>
+  <p class="small">«Comprobar» revisa que cada libro en Drive esté completo y repara los que pueda. «Limpiar repetidos» manda a la papelera de Drive las copias repetidas o incompletas (se pueden recuperar durante 30 días) y añade a tu biblioteca los libros que estén en Drive pero no en la app.</p>`}
   openSheet('drive',head('Google Drive')+body);
 }
 $('#driveBtn').onclick=async()=>{if(driveOn()&&needAuth){try{await getToken(true);sync(false)}catch(e){sheetDrive()}return}sheetDrive()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&driveOn()){clearTimeout(syncT);sync(false)}});
 addEventListener('online',()=>syncSoon(2000));
+
+/* ---------- ver y copiar errores ---------- */
+const errList=()=>{try{return JSON.parse(localStorage.getItem(ELOG_K)||'[]')}catch(e){return[]}};
+function updErrLink(){const n=errList().length,l=$('#errLink');if(!l)return;l.hidden=!n;l.textContent=`Registro de errores (${n})`}
+async function errReport(){
+  const L=errList();let nb=0;try{nb=(await S.all('books')).length}catch(e){}
+  const head=[`Lector EPUB ${APP_V}`,`Fecha: ${new Date().toLocaleString('es')}`,`Navegador: ${navigator.userAgent}`,`Chrome ${chromeV()||'?'} · Carpetas: ${canDir()?'sí':'no'} · Drive: ${driveOn()?(needAuth?'conectado, pide reconectar':'conectado'):'no conectado'} · Libros: ${nb}`,`Pantalla: ${innerWidth}×${innerHeight} · Instalada: ${matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches?'sí':'no'}`,''];
+  return head.concat(L.slice().reverse().map(e=>`[${e.t}] ${e.w}: ${e.m}${e.x?` (${e.x})`:''}${e.st?`\n    ${e.st}`:''}`)).join('\n');
+}
+function sheetErrors(){
+  const L=errList().slice().reverse();
+  openSheet('errors',head('Registro de errores')+`<p class="small" style="margin:4px 0 10px">La app guarda aquí los últimos errores (sin contraseñas ni datos de acceso). Cópialos y pégalos en el chat para que pueda revisarlos.</p>
+  <div class="acts2" style="margin-bottom:10px"><button class="btn" data-errcopy>Copiar para enviar</button><button class="btn alt" data-errclear>Borrar registro</button></div>
+  <div class="list">${L.length?L.slice(0,60).map(e=>`<div class="nrow"><div class="it" style="flex-direction:column;align-items:flex-start;gap:2px;cursor:default"><span class="s">${esc(new Date(e.t).toLocaleString('es'))} · ${esc(e.w)}</span><span style="font-size:14px;overflow-wrap:anywhere">${esc(e.m)}</span></div></div>`).join(''):'<p class="small">No hay errores registrados.</p>'}</div>
+  <p class="small">Versión ${APP_V}</p>`);
+}
+$('#errLink').onclick=sheetErrors;
 
 /* ---------- pantalla completa ---------- */
 let fsOff=false,wasFs=false,fsAuto=false;
@@ -1276,6 +1456,7 @@ let toT;function toast(m,act){const t=$('#toast');t.textContent=m;t.classList.to
   await openDB();await renderLib();
   let last=null;try{last=localStorage.getItem('lector-ultimo')}catch(e){}
   try{navigator.storage?.persist?.()}catch(e){}
+  updErrLink();
   updDriveBtn();
   if(!inFrame&&DRV.cid)loadGis().catch(()=>{});
   if(driveOn()){if(DRV.token)sync(false);else{needAuth=true;updDriveBtn()}}
