@@ -104,7 +104,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   <button id="viewBtn" aria-label="Cambiar vista"></button>
   <button id="addBtn" class="btn"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Añadir</span></button>
 </div>
-<input type="file" id="file" accept=".epub,application/epub+zip" multiple hidden>
+<input type="file" id="file" multiple hidden>
 <p id="libStats" hidden></p>
 <section id="imp" hidden></section>
 <section id="hero" hidden></section>
@@ -127,6 +127,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </section>
 <form id="lsForm" class="lsrow" hidden><input type="search" id="libQ" placeholder="Buscar por título o autor" autocomplete="off" enterkeyhint="search"><button type="button" id="lsClose">Cancelar</button></form>
 <div id="fbar" class="chips" hidden></div>
+<button id="unloadAll" class="btn alt" hidden style="width:100%;margin:0 0 14px"></button>
 <div class="lh" id="allH" hidden><h2 id="allT">Todos los libros</h2><button id="sortBtn" aria-label="Cambiar orden"></button><button id="fMore" aria-label="Renombrar o eliminar carpeta" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button></div>
 <div class="grid" id="grid"></div>
 <p class="small foot" id="footNote">Los libros, el progreso, los marcadores y los subrayados se guardan en este dispositivo.</p>
@@ -177,6 +178,16 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #hlbar .dot{width:26px;height:26px;border-radius:50%;display:block;border:2px solid rgb(255 255 255/.7)}
 #hlbar .sep{width:1px;height:24px;background:rgb(255 255 255/.25);margin:0 4px}
 #hlbar button{font-size:14px;font-weight:600;padding:0 8px}
+.dw{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:4px 0 6px}
+.dw .ipa{font:17px/1.3 'Atkinson Hyperlegible',system-ui,sans-serif;color:var(--mute)}
+.dw .sp{font-size:15px}.dw .sp b{letter-spacing:.02em}
+.say{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.say button{background:var(--card);padding:0 14px;font-size:14px;font-weight:600}
+.say svg{width:20px;height:20px}
+.pos{font-size:13px;color:var(--mute);margin:12px 0 4px}
+.sen{list-style:none;margin:0;padding:0}.sen li{padding:6px 0;border-bottom:1px solid var(--line);font-size:16px;line-height:1.35}
+.sen li span{display:block;font-size:13px;color:var(--mute)}
+.lem{font-size:14px;color:var(--mute);margin:0 0 6px}.lem button{color:var(--acc);min-height:32px;padding:0 4px;font-size:14px}
+.wchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.wchips button{background:var(--card);padding:0 12px;min-height:38px;font-size:15px}
 </style>
 <header id="rtop">
   <button id="back" aria-label="Volver a la biblioteca"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -198,6 +209,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   <button data-c="b" aria-label="Subrayar en azul"><i class="dot" style="background:#6aa2ff"></i></button>
   <button data-c="p" aria-label="Subrayar en rosa"><i class="dot" style="background:#ff7aa8"></i></button>
   <span class="sep"></span>
+  <button data-a="dict">Traducir</button>
   <button data-a="copy">Copiar</button>
 </div>
 </section>
@@ -274,13 +286,14 @@ async function rmNote(id){await S.del('notes',id).catch(()=>{});await addTomb(id
 const isLocal=b=>b.local!==false;
 
 /* ---------- ajustes ---------- */
-const DEF={fs:'on',mode:'pag',size:19,font:'Literata',lh:1.6,theme:'claro',margin:'normal',align:'justify'};
+const DEF={fs:'on',mode:'pag',tap:'page',size:19,font:'Literata',lh:1.6,theme:'auto',margin:'normal',align:'justify'};
 let set={...DEF};try{Object.assign(set,JSON.parse(localStorage.getItem('lector-ajustes')||'{}'))}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('lector-ajustes',JSON.stringify(set))}catch(e){}};
 const MARG={estrecho:14,normal:26,amplio:44};
 const FONTS=['Literata','Lora','Inter','Atkinson Hyperlegible'];
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>applySet())}catch(e){}
 function applySet(){
-  const r=$('#reader');r.dataset.rt=set.theme;
+  const r=$('#reader');r.dataset.rt=set.theme==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'oscuro':'claro'):set.theme;
   const sans=set.font==='Inter'||set.font==='Atkinson Hyperlegible';
   r.style.setProperty('--rf',`"${set.font}",${sans?'system-ui,sans-serif':'Georgia,serif'}`);
   r.style.setProperty('--rs',set.size+'px');r.style.setProperty('--rlh',set.lh);r.style.setProperty('--ra',set.align);
@@ -489,6 +502,7 @@ pg.addEventListener('click',e=>{
   const cb=e.target.closest('.chbtn');if(cb){openChapter(+cb.dataset.ch,cb.dataset.last?{last:true}:{frac:0});return}
   const a=e.target.closest('a');
   if(a){const di=a.getAttribute('data-in');if(di){e.preventDefault();goHref(di);return}if(a.getAttribute('href'))return}
+  if(set.tap==='dict'){const w=wordAt(e.clientX,e.clientY);if(w){sheetDict(w.text,sentenceAt(w.s,w.e));return}}
   const m=e.target.closest('mark.hl');if(m){sheetHl(m.dataset.id);return}
   if(isSc()){reader.classList.toggle('imm');return}
   const x=(e.clientX-pg.getBoundingClientRect().left)/W;
@@ -514,6 +528,7 @@ document.addEventListener('selectionchange',()=>{
 });
 $('#hlbar').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||!lastSel)return;const s=lastSel;
+  if(b.dataset.a==='dict'){lastSel=null;$('#hlbar').hidden=true;const ctx=sentenceAt(s.s,s.e);getSelection().removeAllRanges();sheetDict(s.text,ctx);return}
   if(b.dataset.a==='copy'){try{await navigator.clipboard.writeText(s.text);toast('Texto copiado')}catch(err){toast('No se pudo copiar')}return}
   lastSel=null;$('#hlbar').hidden=true;getSelection().removeAllRanges();
   const n={id:uid(),book:B.id,type:'hl',ch:cur,s:s.s,e:s.e,text:s.text.replace(/\s+/g,' ').trim().slice(0,800),color:b.dataset.c,note:'',frac:posFrac(),t:Date.now()};
@@ -550,12 +565,13 @@ scrim.onclick=closeSheet;
 const head=t=>`<div class="grab"></div><div class="sh"><h3>${esc(t)}</h3><button data-x aria-label="Cerrar">${IC.close}</button></div>`;
 
 function sheetToc(tab){
-  const T=[['toc','Índice'],['bm','Marcadores'],['hl','Subrayados']];
+  const T=[['toc','Índice'],['bm','Marcadores'],['hl','Subrayados'],['pw','Palabras']];
   let body='';
   const sorted=t=>notes.filter(n=>n.type===t).sort((a,b)=>a.ch-b.ch||(a.s??a.frac)-(b.s??b.frac));
   if(tab==='toc')body=B.toc.length?B.toc.map((t,j)=>`<button class="it" data-toc="${j}" style="padding-left:${8+t.depth*18}px"${t.idx===cur?' aria-current="true"':''}>${esc(t.label||'Sin título')}</button>`).join(''):
     B.spine.map((s,j)=>`<button class="it" data-sp="${j}"${j===cur?' aria-current="true"':''}>Sección ${j+1}</button>`).join('');
   if(tab==='bm'){const L=sorted('bm');const here=bmHere();body=`<button class="btn ${here?'alt':''}" data-markhere style="width:100%;margin:6px 0 8px">${here?'Quitar el marcador de esta página':'Marcar esta página'}</button>`+(L.length?L.map(n=>`<div class="nrow"><button class="it" data-goto="${n.id}"><span class="q">${esc(n.text)}</span><span class="s">${esc(B.labels[n.ch]||'')} · ${Math.round((n.pct||pct(n.ch,n.frac))*100)} %</span></button><button data-del="${n.id}" aria-label="Quitar marcador">${IC.trash}</button></div>`).join(''):'<p class="small">Aún no hay marcadores. Usa el botón de arriba o el icono de la cinta en la barra superior.</p>')}
+  if(tab==='pw'){const L=sorted('word');body=L.length?L.map(n=>`<div class="nrow"><button class="it" data-wopen="${n.id}"><span class="q"><b>${esc(n.word)}</b>${n.ipa?` <span style="color:var(--mute)">/${esc(n.ipa)}/</span>`:''}</span><span class="n">${esc(n.es||'')}</span>${n.ctx?`<span class="s">${esc(n.ctx.slice(0,110))}</span>`:''}</button><button data-sayw="${esc(n.word)}" aria-label="Escuchar">${SPK}</button><button data-del="${n.id}" aria-label="Quitar palabra">${IC.trash}</button></div>`).join(''):'<p class="small">Aún no guardaste palabras. Selecciona una palabra en inglés, toca «Traducir» y luego «Guardar en Mis palabras».</p>'}
   if(tab==='hl'){const L=sorted('hl');body=L.length?L.map(n=>`<div class="nrow"><button class="it" data-goto="${n.id}"><span class="q"><i class="sw2" style="background:${HLC[n.color]||HLC.y}"></i>${esc(n.text)}</span>${n.note?`<span class="n">${esc(n.note)}</span>`:''}<span class="s">${esc(B.labels[n.ch]||'')}</span></button><button data-del="${n.id}" aria-label="Eliminar subrayado">${IC.trash}</button></div>`).join(''):'<p class="small">Aún no hay subrayados. Mantén pulsado sobre el texto, ajusta la selección y elige un color.</p>'}
   openSheet('toc:'+tab,head(meta.title)+`<div class="tabs">${T.map(([k,l])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${l}</button>`).join('')}</div><div class="list">${body}</div>`);
   sheet.querySelector('[aria-current]')?.scrollIntoView({block:'center'});
@@ -586,12 +602,13 @@ async function doSearch(qs){
 
 function sheetSet(){
   const seg=(key,opts)=>`<div class="seg">${opts.map(([v,l])=>`<button data-set="${key}" data-v="${esc(v)}" class="${String(set[key])===String(v)?'on':''}"${key==='font'?` style="font-family:'${v}'"`:''}>${esc(l)}</button>`).join('')}</div>`;
-  const th=[['claro','#ffffff','#1d1d1f','Claro'],['sepia','#f6eedb','#3b2f20','Sepia'],['oscuro','#1a1a1c','#dcdcdf','Oscuro'],['negro','#000000','#b9b9b9','Negro']];
+  const th=[['auto','linear-gradient(135deg,#ffffff 50%,#1a1a1c 50%)','#808088','Automático'],['claro','#ffffff','#1d1d1f','Claro'],['sepia','#f6eedb','#3b2f20','Sepia'],['oscuro','#1a1a1c','#dcdcdf','Oscuro'],['negro','#000000','#b9b9b9','Negro']];
   openSheet('set',head('Ajustes de lectura')+`
   <div class="opt"><span>Pantalla completa</span>${seg('fs',[['on','Activada'],['off','Desactivada']])}</div>
   <div class="opt"><span>Pasar página</span>${seg('mode',[['pag','Páginas'],['scroll','Desplazamiento']])}</div>
   <div class="opt"><span>Tamaño de letra</span><div class="stp"><button data-size="-1" aria-label="Más pequeña">A−</button><b>${set.size}px</b><button data-size="1" aria-label="Más grande">A+</button></div></div>
-  <div class="opt"><span>Tema</span><div class="seg">${th.map(([v,b,i,l])=>`<button class="sw${set.theme===v?' on':''}" data-set="theme" data-v="${v}" style="background:${b};color:${i}" aria-label="${l}">Aa</button>`).join('')}</div></div>
+  <div class="opt"><span>Tema</span><div class="seg" style="gap:10px">${th.map(([v,b,i,l])=>`<button data-set="theme" data-v="${v}" aria-label="${l}" style="flex-direction:column;gap:4px;padding:2px;background:none;min-width:56px"><span class="sw${set.theme===v?' on':''}" style="background:${b};color:${i};display:grid;place-items:center">Aa</span><small style="font-size:12px;color:var(--${set.theme===v?'ink':'mute'})">${l}</small></button>`).join('')}</div>${set.theme==='auto'?'<p class="small" style="margin:8px 0 0">Sigue el modo oscuro de tu teléfono.</p>':''}</div>
+  <div class="opt"><span>Al tocar una palabra</span>${seg('tap',[['page','Pasa la página'],['dict','La traduce']])}${set.tap==='dict'?'<p class="small" style="margin:8px 0 0">Toca cualquier palabra para ver su traducción, fonética y sonido. Para pasar de página, desliza o toca los márgenes.</p>':''}</div>
   <div class="opt"><span>Fuente</span>${seg('font',FONTS.map(f=>[f,f==='Atkinson Hyperlegible'?'Atkinson':f]))}</div>
   <div class="opt"><span>Interlineado</span>${seg('lh',[[1.4,'Compacto'],[1.6,'Normal'],[1.85,'Amplio']])}</div>
   <div class="opt"><span>Márgenes</span>${seg('margin',[['estrecho','Estrechos'],['normal','Normales'],['amplio','Amplios']])}</div>
@@ -643,6 +660,12 @@ sheet.addEventListener('click',async e=>{
   if(d.openbook){closeSheet();openBook(d.openbook);return}
   if('pickfiles' in d){closeSheet();$('#file').click();return}
   if('pickdir' in d){pickDir();return}
+  if(d.say!=null){say(d.say,'slow' in d?.6:.95);return}
+  if(d.sayw){say(d.sayw,.95);return}
+  if(d.wlook){sheetDict(d.wlook,dictCtx);return}
+  if(d.wopen){const n=notes.find(x=>x.id===d.wopen);if(n)sheetDict(n.word,n.ctx||'');return}
+  if('wsave' in d){const w=dictCur;if(!w||!B)return;if(notes.some(n=>n.type==='word'&&n.lemma===w.lemma)){toast('Ya está en Mis palabras');return}
+    const n={id:uid(),book:B.id,type:'word',word:w.lemma,ipa:w.ipa||'',es:w.es||'',ctx:dictCtx||'',ch:cur,frac:posFrac(),t:Date.now()};notes.push(n);await putNote(n);toast('Guardada en Mis palabras',{label:'Ver',fn:()=>sheetToc('pw')});sheetDict(w.word,dictCtx);return}
   if(d.dl){const b=await S.get('books',d.dl);closeSheet();if(b&&await fetchBook(b)){toast('Disponible sin conexión');renderLib()}return}
   if(d.unload){const b=await S.get('books',d.unload);if(b?.driveId){await S.del('files',b.id);b.local=false;await S.put('books',b);toast('Quitado del teléfono. Sigue en Drive.');renderLib();sheetBook(b.id)}return}
   if('dsave' in d){const v=cleanCid($('#dcid').value);if(!/\.apps\.googleusercontent\.com$/.test(v)){toast('El ID debe terminar en .apps.googleusercontent.com');return}DRV.cid=v;lsSet('lector-gcid',v);loadGis().catch(()=>{});sheetDrive();return}
@@ -683,22 +706,25 @@ function sortBooks(bs){
 async function renderLib(){
   let all=[];try{all=await S.all('books')}catch(e){}
   await loadFolders();
-  if(curF!=='all'&&!folders.some(f=>f.id===curF))curF='all';
+  if(curF!=='all'&&curF!=='local'&&!folders.some(f=>f.id===curF))curF='all';
   coverUrls.forEach(u=>URL.revokeObjectURL(u));coverUrls=[];
   const cnt=id=>all.filter(b=>(b.folders||[]).includes(id)).length;
   $('#fbar').hidden=all.length===0;
   $('#fbar').innerHTML=`<button data-f="all" class="${curF==='all'?'on':''}">Todos <small>${all.length}</small></button>`+folders.map(f=>`<button data-f="${esc(f.id)}" class="${curF===f.id?'on':''}">${esc(f.name)} <small>${cnt(f.id)}</small></button>`).join('')+`<button data-newfolder>+ Carpeta</button>`;
+  const nLocal=all.filter(b=>isLocal(b)).length,showLocal=driveOn()||all.some(b=>!isLocal(b));
+  if(showLocal)$('#fbar').insertAdjacentHTML('beforeend',`<button data-f="local" class="${curF==='local'?'on':''}">En el teléfono <small>${nLocal}</small></button>`);
   const nq=libQ?norm(libQ.trim()):'';
-  const books=sortBooks(nq?all.filter(b=>norm(b.title+' '+(b.author||'')).includes(nq)):curF==='all'?all.slice():all.filter(b=>(b.folders||[]).includes(curF)));
+  const books=sortBooks(nq?all.filter(b=>norm(b.title+' '+(b.author||'')).includes(nq)):curF==='all'?all.slice():curF==='local'?all.filter(b=>isLocal(b)):all.filter(b=>(b.folders||[]).includes(curF)));
   const h=$('#hero'),last=all.filter(b=>b.opened).sort((a,b)=>b.opened-a.opened)[0];
   if(last&&curF==='all'&&!nq){const p=Math.round((last.progress?.pct||0)*100);
     h.innerHTML=`<button class="cover" data-open="${esc(last.id)}" aria-label="Abrir ${esc(last.title)}">${coverHtml(last)}</button><div><p class="k">Continuar leyendo</p><h2>${esc(last.title)}</h2><p class="a">${esc(last.author)}</p><div class="bar"><i style="width:${p}%"></i></div><button class="btn" data-open="${esc(last.id)}">Continuar · ${p} %</button></div>`;h.hidden=false}
   else h.hidden=true;
   const st=$('#libStats');st.hidden=all.length===0;
   if(all.length){const n=x=>x.toLocaleString('es');const started=all.filter(b=>(b.progress?.pct||0)>0.01&&(b.progress?.pct||0)<0.98).length,done=all.filter(b=>(b.progress?.pct||0)>=0.98).length,cloud=all.filter(b=>!isLocal(b)).length;
-    st.innerHTML=`<b>${n(all.length)} ${all.length===1?'libro':'libros'}</b>`+(started?` · ${n(started)} leyendo`:'')+(done?` · ${n(done)} ${done===1?'terminado':'terminados'}`:'')+(cloud?` · ${n(all.length-cloud)} en el teléfono`:'')}
+    st.innerHTML=`<b>${n(all.length)} ${all.length===1?'libro':'libros'}</b>`+(started?` · ${n(started)} leyendo`:'')+(done?` · ${n(done)} ${done===1?'terminado':'terminados'}`:'')+(cloud||driveOn()?` · <button data-f="local" style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:14px">${n(all.length-cloud)} en el teléfono</button>`:'')}
   $('#empty').hidden=all.length>0;$('#allH').hidden=all.length===0;
-  $('#allT').textContent=nq?`${books.length} ${books.length===1?'resultado':'resultados'}`:curF==='all'?'Todos los libros':folders.find(f=>f.id===curF).name;
+  $('#allT').textContent=nq?`${books.length} ${books.length===1?'resultado':'resultados'}`:curF==='all'?'Todos los libros':curF==='local'?'Guardados en el teléfono':folders.find(f=>f.id===curF).name;
+  const ua=$('#unloadAll');const nUn=all.filter(b=>isLocal(b)&&b.driveId).length;ua.hidden=!(curF==='local'&&!nq&&nUn);ua.textContent=`Quitar ${nUn===1?'este libro':`estos ${nUn.toLocaleString('es')} libros`} del teléfono (siguen en Drive)`;
   $('#fMore').hidden=curF==='all'||!!nq;$('#fbar').hidden=all.length===0||!!nq;
   $('#sortBtn').innerHTML=esc(SORTS[sortBy])+CHEV;
   const lst=view==='list';$('#grid').classList.toggle('list',lst);
@@ -763,7 +789,7 @@ async function addBuf(buf,fl,keys){
 let imp=null,wakeLock=null;
 function showImp(){const e=$('#imp');if(!imp){e.hidden=true;return}e.hidden=false;
   const pc=imp.n?Math.round(imp.i/imp.n*100):0;
-  e.innerHTML=`<div class="r"><b>${imp.done?'Importación terminada':`Importando ${imp.i} de ${imp.n}`}</b>${imp.done?'<button data-impok>Cerrar</button>':imp.wait?'<button class="btn" data-impgo>Toca para continuar</button>':'<button data-impstop>Detener</button>'}</div><p>${esc(imp.msg||'')}</p><div class="bar"><i style="width:${pc}%"></i></div><p>${imp.ok} añadidos${imp.dup?` · ${imp.dup} ya estaban (no se duplicaron)`:''}${imp.bad?` · ${imp.bad} con error`:''}${imp.up?` · ${imp.up} subidos a Drive`:''}${imp.del?` · ${imp.del} borrados del teléfono`:''}${imp.delErr?` · ${imp.delErr} no se pudieron borrar`:''}</p>${imp.done&&imp.dups.length?`<details><summary>Ver los ${imp.dups.length} que ya estaban</summary><ul>${imp.dups.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}`}
+  e.innerHTML=`<div class="r"><b>${imp.done?'Importación terminada':`Importando ${imp.i} de ${imp.n}`}</b>${imp.done?'<button data-impok>Cerrar</button>':imp.wait?'<button class="btn" data-impgo>Toca para continuar</button>':'<button data-impstop>Detener</button>'}</div><p>${esc(imp.msg||'')}</p><div class="bar"><i style="width:${pc}%"></i></div><p>${imp.ok} añadidos${imp.dup?` · ${imp.dup} ya estaban (no se duplicaron)`:''}${imp.bad?` · ${imp.bad} con error`:''}${imp.skip?` · ${imp.skip} no eran EPUB (ignorados)`:''}${imp.up?` · ${imp.up} subidos a Drive`:''}${imp.del?` · ${imp.del} borrados del teléfono`:''}${imp.delErr?` · ${imp.delErr} no se pudieron borrar`:''}</p>${imp.done&&imp.dups.length?`<details><summary>Ver los ${imp.dups.length} que ya estaban</summary><ul>${imp.dups.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}`}
 async function addFiles(files,delOrig){
   if(imp&&!imp.done){toast('Ya hay una importación en curso');return}
   const batch=files.length>5;const toDrive=driveOn();delOrig=!!delOrig&&toDrive;
@@ -776,7 +802,7 @@ async function addFiles(files,delOrig){
   for(const f of files){
     const it=f instanceof File?{name:f.name,file:f}:f;
     if(imp.stop)break;imp.i++;imp.msg=it.name;showImp();
-    if(!/\.epub$/i.test(it.name)&&it.file?.type!=='application/epub+zip'){imp.bad++;continue}
+    if(!/\.epub$/i.test(it.name)&&it.file?.type!=='application/epub+zip'){imp.skip=(imp.skip||0)+1;continue}
     let r;
     try{const file=it.file||await it.get();r=await addBuf(await file.arrayBuffer(),fl,keys)}catch(e){console.error(e);imp.bad++;continue}
     if(r.dup){imp.dup++;imp.dups.push(it.name);if(r.inDrive)await tryDel(it);if(imp.i%10===0)renderLib();continue}
@@ -832,6 +858,7 @@ $('#imp').addEventListener('click',async e=>{const b=e.target.closest('button');
 });
 const pick=()=>{if(inFrame)$('#file').click();else sheetAdd()};
 $('#addBtn').onclick=pick;
+$('#unloadAll').onclick=async()=>{let k=0;for(const b of await S.all('books'))if(isLocal(b)&&b.driveId&&!(B&&B.id===b.id)){await S.del('files',b.id).catch(()=>{});b.local=false;await S.put('books',b);k++}toast(k?`${k.toLocaleString('es')} libros quitados del teléfono. Siguen en Drive.`:'No había libros para quitar');renderLib()};
 $('#libSBtn').onclick=()=>{$('#lsForm').hidden=false;$('#libQ').focus()};
 $('#libQ').addEventListener('input',e=>{libQ=e.target.value;renderLib()});
 $('#lsForm').onsubmit=e=>{e.preventDefault();$('#libQ').blur()};
@@ -886,6 +913,93 @@ async function sampleBook(){
   }catch(e){console.error(e);toast('No se pudo crear el libro de ejemplo')}
 }
 $('#sampleBtn').onclick=sampleBook;
+
+/* ---------- diccionario ---------- */
+const SPK='<svg class="i" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+let DICT=null,dictP=null,dictCur=null,dictCtx='';
+function loadDict(){return dictP||(dictP=fetch('dict.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>DICT=j).catch(e=>{dictP=null;throw e}))}
+const IRR={went:'go',gone:'go',was:'be',were:'be',been:'be',is:'be',are:'be',am:'be',has:'have',had:'have',did:'do',does:'do',done:'do',made:'make',said:'say',saw:'see',seen:'see',took:'take',taken:'take',came:'come',got:'get',gotten:'get',knew:'know',known:'know',thought:'think',told:'tell',found:'find',gave:'give',given:'give',felt:'feel',left:'leave',kept:'keep',began:'begin',begun:'begin',brought:'bring',wrote:'write',written:'write',stood:'stand',heard:'hear',meant:'mean',met:'meet',ran:'run',paid:'pay',sat:'sit',spoke:'speak',spoken:'speak',led:'lead',grew:'grow',grown:'grow',lost:'lose',fell:'fall',fallen:'fall',sent:'send',built:'build',understood:'understand',drew:'draw',drawn:'draw',broke:'break',broken:'break',spent:'spend',rose:'rise',risen:'rise',drove:'drive',driven:'drive',bought:'buy',wore:'wear',worn:'wear',chose:'choose',chosen:'choose',ate:'eat',eaten:'eat',slept:'sleep',held:'hold',sold:'sell',caught:'catch',taught:'teach',fought:'fight',threw:'throw',thrown:'throw',flew:'fly',flown:'fly',forgot:'forget',forgotten:'forget',hid:'hide',hidden:'hide',shook:'shake',shaken:'shake',woke:'wake',woken:'wake',swam:'swim',sang:'sing',sung:'sing',rang:'ring',drank:'drink',drunk:'drink',won:'win',hung:'hang',struck:'strike',sought:'seek',fed:'feed',bled:'bleed',fled:'flee',dug:'dig',stuck:'stick',lit:'light',slid:'slide',bit:'bite',bitten:'bite',rode:'ride',ridden:'ride',froze:'freeze',frozen:'freeze',stole:'steal',stolen:'steal',children:'child',men:'man',women:'woman',feet:'foot',teeth:'tooth',mice:'mouse',people:'person',lives:'life',wives:'wife',knives:'knife',leaves:'leaf',better:'good',best:'good',worse:'bad',worst:'bad',further:'far',farther:'far'};
+function lemmas(w){
+  const out=[w];const add=x=>{if(x&&x.length>1&&!out.includes(x))out.push(x)};
+  if(IRR[w])add(IRR[w]);
+  if(/'s$/.test(w))add(w.slice(0,-2));
+  if(/ies$/.test(w))add(w.slice(0,-3)+'y');if(/ves$/.test(w)){add(w.slice(0,-3)+'f');add(w.slice(0,-3)+'fe')}
+  if(/(ses|xes|zes|ches|shes|oes)$/.test(w))add(w.slice(0,-2));if(/s$/.test(w)&&!/ss$/.test(w))add(w.slice(0,-1));
+  if(/ied$/.test(w))add(w.slice(0,-3)+'y');
+  if(/ed$/.test(w)){add(w.slice(0,-2));add(w.slice(0,-1));if(/([^aeiou])\1ed$/.test(w))add(w.slice(0,-3))}
+  if(/ing$/.test(w)){const b=w.slice(0,-3);add(b);add(b+'e');if(/([^aeiou])\1$/.test(b))add(b.slice(0,-1));if(/y$/.test(b))add(b.slice(0,-1)+'ie')}
+  if(/ier$/.test(w))add(w.slice(0,-3)+'y');if(/er$/.test(w)){add(w.slice(0,-2));add(w.slice(0,-1));if(/([^aeiou])\1er$/.test(w))add(w.slice(0,-3))}
+  if(/iest$/.test(w))add(w.slice(0,-4)+'y');if(/est$/.test(w)){add(w.slice(0,-3));add(w.slice(0,-2));if(/([^aeiou])\1est$/.test(w))add(w.slice(0,-4))}
+  if(/ily$/.test(w))add(w.slice(0,-3)+'y');if(/ly$/.test(w))add(w.slice(0,-2));
+  return out;
+}
+const RSP=[['z','s'],['tʃ','ch'],['dʒ','y'],['aɪ','ai'],['aʊ','au'],['ɔɪ','oi'],['eɪ','ei'],['oʊ','ou'],['əʊ','ou'],['ɝ','er'],['ɚ','er'],['ʃ','sh'],['ʒ','sh'],['θ','z'],['ð','d'],['ŋ','n'],['ɹ','r'],['ɾ','r'],['ɫ','l'],['j','y'],['w','u'],['h','j'],['æ','a'],['ɑ','a'],['ɒ','o'],['ɔ','o'],['ʌ','a'],['ə','e'],['ɛ','e'],['ɪ','i'],['ʊ','u'],['ɡ','g'],['ʔ',''],['ː',''],['.',''],[' ','']];
+function respell(ipa){
+  if(!ipa)return'';
+  const conv=t=>{let o=t;for(const [a,b] of RSP)o=o.split(a).join(b);return o.replace(/[^a-zñ]/g,'')};
+  const parts=ipa.replace(/ˌ/g,'').split('ˈ');let out=conv(parts[0]);
+  for(const p of parts.slice(1)){let r=conv(p);let i=0;const V=/[aeiou]/;
+    while(i<r.length&&!V.test(r[i]))i++;while(i<r.length&&V.test(r[i]))i++;
+    if(i<r.length&&!V.test(r[i])&&(i+1>=r.length||!V.test(r[i+1])))i++;
+    out+=(out?'·':'')+r.slice(0,i).toUpperCase()+r.slice(i)}
+  return out;
+}
+const POSN={n:'sustantivo',v:'verbo',adj:'adjetivo',adv:'adverbio',prep:'preposición',pron:'pronombre',conj:'conjunción',interj:'interjección',fr:'expresión',num:'número',det:'determinante',art:'artículo',part:'partícula',contr:'contracción',abr:'abreviatura'};
+const POSO=['n','v','adj','adv','prep','pron','art','det','conj','num','interj','fr'];
+let voices=[];const loadVoices=()=>{try{voices=speechSynthesis.getVoices()}catch(e){}};
+try{loadVoices();speechSynthesis.onvoiceschanged=loadVoices}catch(e){}
+function say(text,rate){
+  if(!('speechSynthesis' in window)){toast('Tu navegador no puede leer en voz alta');return}
+  const v=voices.find(v=>/^en[-_]US/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang));
+  if(voices.length&&!v){toast('Instala la voz en inglés: Ajustes → Accesibilidad → Texto a voz');return}
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=v?.lang||'en-US';if(v)u.voice=v;u.rate=rate||.95;speechSynthesis.speak(u);
+}
+function wordAt(x,y){
+  const r=document.caretRangeFromPoint?.(x,y);if(!r||!col.contains(r.startContainer)||r.startContainer.nodeType!==3)return null;
+  const t=r.startContainer.data;let a=r.startOffset,b=a;const W=/[\p{L}\p{N}'’-]/u;
+  while(a>0&&W.test(t[a-1]))a--;while(b<t.length&&W.test(t[b]))b++;if(b<=a)return null;
+  const rg=document.createRange();rg.setStart(r.startContainer,a);rg.setEnd(r.startContainer,b);const bx=rg.getBoundingClientRect();
+  if(x<bx.left-6||x>bx.right+6||y<bx.top-6||y>bx.bottom+6)return null;
+  const w=t.slice(a,b).replace(/^[-'’]+|[-'’]+$/g,'');if(!/\p{L}/u.test(w))return null;
+  const off=offsetOf(r.startContainer,a);return{text:w,s:off,e:off+(b-a)};
+}
+function sentenceAt(a,b){
+  const t=col.textContent;let st=Math.max(0,a-220),en=Math.min(t.length,b+220);
+  const pre=t.slice(st,a),post=t.slice(b,en);
+  const m=pre.match(/[.!?…]["”’»)]*\s+(?!.*[.!?…]["”’»)]*\s)/s);if(m)st=st+m.index+m[0].length;
+  const k=post.search(/[.!?…]/);if(k>=0)en=b+k+1;
+  return t.slice(st,en).replace(/\s+/g,' ').trim();
+}
+async function sheetDict(text,ctx){
+  dictCtx=ctx||'';
+  const raw=text.replace(/[‘’]/g,"'").replace(/\s+/g,' ').trim().replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu,'');
+  if(!raw){toast('Selecciona una palabra');return}
+  openSheet('dict',head(raw)+'<p class="small">Cargando diccionario…</p>');
+  try{await loadDict()}catch(e){openSheet('dict',head(raw)+`<p>El diccionario no está disponible en esta versión de la app.</p><div class="say"><button data-say="${esc(raw)}">${SPK}Escuchar</button></div>`);return}
+  const low=raw.toLowerCase();const words=low.split(' ');
+  let key=null;for(const c of (words.length===1?lemmas(low):[low]))if(DICT[c]){key=c;break}
+  let html='';
+  if(key){
+    const [ipa,ss]=DICT[key];const g={};for(const [p,es,en] of ss)(g[p]=g[p]||[]).push([es,en]);
+    const order=[...POSO.filter(p=>g[p]),...Object.keys(g).filter(p=>!POSO.includes(p))];
+    dictCur={word:raw,lemma:key,ipa,es:ss.slice(0,2).map(x=>x[1]).join('; ')};
+    const saved=notes.some(n=>n.type==='word'&&n.lemma===key);
+    const alt=key===low&&IRR[low]&&DICT[IRR[low]]?IRR[low]:'';
+    html+=`${key!==low?`<p class="lem">«${esc(raw)}» es una forma de <b>${esc(key)}</b></p>`:''}${alt?`<p class="lem">También es una forma de <button data-wlook="${esc(alt)}">${esc(alt)}</button></p>`:''}
+    <div class="dw">${ipa?`<span class="ipa">/${esc(ipa)}/</span><span class="sp">Se pronuncia: <b>${esc(respell(ipa))}</b></span>`:''}</div>
+    <div class="say"><button data-say="${esc(raw)}">${SPK}Escuchar</button><button data-say="${esc(raw)}" data-slow>Despacio</button>${key!==low?`<button data-say="${esc(key)}">${SPK}${esc(key)}</button>`:''}</div>
+    ${order.map(p=>`<p class="pos">${esc(POSN[p]||p)}</p><ul class="sen">${g[p].map(([es,en])=>`<li>${esc(es)}${en?`<span>${esc(en)}</span>`:''}</li>`).join('')}</ul>`).join('')}
+    ${B?`<div class="acts2" style="margin-top:12px"><button class="btn${saved?' alt':''}" data-wsave ${saved?'disabled':''}>${saved?'✓ En Mis palabras':'Guardar en Mis palabras'}</button></div>`:''}`;
+  }else{
+    dictCur=null;
+    html+=`<div class="say"><button data-say="${esc(raw)}">${SPK}Escuchar</button><button data-say="${esc(raw)}" data-slow>Despacio</button></div>`;
+    if(words.length>1){const ws=[...new Set(words.map(w=>w.replace(/^[^\p{L}']+|[^\p{L}']+$/gu,'')).filter(Boolean))];html+=`<p class="small">Toca una palabra para traducirla:</p><div class="wchips">${ws.map(w=>`<button data-wlook="${esc(w)}">${esc(w)}</button>`).join('')}</div>`}
+    else html+='<p>No está en el diccionario sin conexión. Puedes escuchar cómo se pronuncia.</p>';
+  }
+  if(dictCtx)html+=`<p class="pos">En el libro</p><p class="quote" style="font-size:16px">${esc(dictCtx)}</p><div class="say"><button data-say="${esc(dictCtx)}">${SPK}Escuchar la frase</button><button data-say="${esc(dictCtx)}" data-slow>Despacio</button></div>`;
+  html+='<p class="small" style="margin-top:14px">Diccionario sin conexión basado en Wiktionary (en-es-en-Dic, Apache 2.0) y fonética de ipa-dict (MIT). La pronunciación aproximada es orientativa; el sonido usa la voz en inglés de tu teléfono.</p>';
+  openSheet('dict',head(raw)+html);
+}
 
 /* ---------- Google Drive ---------- */
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
