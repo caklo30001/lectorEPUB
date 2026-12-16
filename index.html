@@ -185,7 +185,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #col mark{color:inherit;border-radius:2px;cursor:pointer}
 #col mark[data-c=y]{background:rgb(255 210 0/.42)}#col mark[data-c=g]{background:rgb(70 200 100/.38)}#col mark[data-c=b]{background:rgb(70 140 255/.38)}#col mark[data-c=p]{background:rgb(255 80 150/.36)}
 #col mark.hit{background:rgb(47 111 237/.3);outline:2px solid var(--acc)}
-@media (pointer:coarse){#col{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+@media (pointer:coarse){#reader:not(.natsel) #col{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 ::highlight(lsel){background-color:rgb(47 111 237/.38)}
 #col mark.tsel{background:rgb(47 111 237/.38)}
 .hdl{position:fixed;z-index:21;width:44px;height:48px;margin-left:-22px;touch-action:none;display:block}
@@ -207,7 +207,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .chbtn{width:100%;background:rgb(128 128 128/.14);color:var(--ri);font-size:15px;font-weight:600;padding:12px 18px;border-radius:14px;flex-direction:column;gap:2px}
 .chbtn small{font-weight:400;color:var(--rm);font-size:13px}
 #chnav p{text-align:center;color:var(--rm);font-size:14px}
-#hlbar{position:fixed;left:50%;transform:translateX(-50%);bottom:70px;z-index:20;display:flex;align-items:center;gap:2px;padding:4px 8px;background:#18181b;color:#fff;border-radius:999px;box-shadow:0 8px 30px rgb(0 0 0/.3)}
+#hlbar{position:fixed;left:50%;transform:translateX(-50%);bottom:70px;z-index:20;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 2px;padding:4px 6px;background:#18181b;color:#fff;border-radius:22px;box-shadow:0 8px 30px rgb(0 0 0/.3);width:max-content;max-width:calc(100vw - 24px)}
+#hlbar .sep{display:none}#hlbar .row2{display:flex;flex-basis:100%;justify-content:center;border-top:1px solid rgb(255 255 255/.15)}
+#hlbar .row2 button{flex-direction:column;gap:2px;font-size:12px;font-weight:500;min-width:64px;padding:4px 6px}#hlbar .row2 svg{width:20px;height:20px}
 #hlbar .dot{width:26px;height:26px;border-radius:50%;display:block;border:2px solid rgb(255 255 255/.7)}
 #hlbar .sep{width:1px;height:24px;background:rgb(255 255 255/.25);margin:0 4px}
 #hlbar button{font-size:14px;font-weight:600;padding:0 8px}
@@ -243,8 +245,12 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   <button data-c="b" aria-label="Subrayar en azul"><i class="dot" style="background:#6aa2ff"></i></button>
   <button data-c="p" aria-label="Subrayar en rosa"><i class="dot" style="background:#ff7aa8"></i></button>
   <span class="sep"></span>
-  <button data-a="dict">Traducir</button>
-  <button data-a="copy">Copiar</button>
+  <div class="row2">
+  <button data-a="dict"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M6 5c.5 3 2.5 5.5 5 7M11 5c-.5 3-3 6-6 8M13 21l4-10 4 10M14.5 17.5h5"/></svg>Diccionario</button>
+  <button data-a="gtr"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/></svg>Google</button>
+  <button data-a="copy"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Copiar</button>
+  <button data-a="share"><svg class="i" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>Compartir</button>
+  </div>
 </div>
 </section>
 
@@ -344,14 +350,14 @@ async function rmNote(id){await S.del('notes',id).catch(()=>{});await addTomb(id
 const isLocal=b=>b.local!==false;
 
 /* ---------- ajustes ---------- */
-const DEF={opt:'on',fs:'on',mode:'pag',tap:'page',size:19,font:'Literata',lh:1.6,theme:'auto',margin:'normal',align:'justify'};
+const DEF={sel:'app',opt:'on',fs:'on',mode:'pag',tap:'page',size:19,font:'Literata',lh:1.6,theme:'auto',margin:'normal',align:'justify'};
 let set={...DEF};try{Object.assign(set,JSON.parse(localStorage.getItem('lector-ajustes')||'{}'))}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('lector-ajustes',JSON.stringify(set))}catch(e){}};
 const MARG={estrecho:14,normal:26,amplio:44};
 const FONTS=['Literata','Lora','Inter','Atkinson Hyperlegible'];
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>applySet())}catch(e){}
 function applySet(){
-  const r=$('#reader');r.dataset.rt=set.theme==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'oscuro':'claro'):set.theme;
+  const r=$('#reader');r.classList.toggle('natsel',set.sel==='sys');r.dataset.rt=set.theme==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'oscuro':'claro'):set.theme;
   const sans=set.font==='Inter'||set.font==='Atkinson Hyperlegible';
   r.style.setProperty('--rf',`"${set.font}",${sans?'system-ui,sans-serif':'Georgia,serif'}`);
   r.style.setProperty('--rs',set.size+'px');r.style.setProperty('--rlh',set.lh);r.style.setProperty('--ra',set.align);
@@ -649,6 +655,7 @@ function extendTo(x,y){const w=wordBounds(x,y);if(!w)return;const A=selUI.anchor
 pg.addEventListener('touchstart',e=>{
   if(e.touches.length!==1){clearTimeout(lpT);return}
   const t=e.touches[0];lpX=t.clientX;lpY=t.clientY;clearTimeout(lpT);
+  if(set.sel==='sys')return;
   lpT=setTimeout(()=>{const w=wordBounds(lpX,lpY);if(!w||w.e<=w.s)return;
     lpActive=true;selUI.on=true;selUI.anchor=w;selUI.s=w.s;selUI.e=w.e;paintSel();$('#hlbar').hidden=true;try{navigator.vibrate?.(12)}catch(err){}},420);
 },{passive:true});
@@ -658,7 +665,7 @@ pg.addEventListener('touchmove',e=>{const t=e.touches[0];
 },{passive:false});
 pg.addEventListener('touchend',()=>{clearTimeout(lpT);if(lpActive){lpActive=false;justSel=true;setTimeout(()=>justSel=false,450);showSelUI()}},{passive:true});
 pg.addEventListener('touchcancel',()=>{clearTimeout(lpT);lpActive=false});
-pg.addEventListener('contextmenu',e=>{if(selUI.on||matchMedia('(pointer:coarse)').matches)e.preventDefault()});
+pg.addEventListener('contextmenu',e=>{if(set.sel!=='sys'&&(selUI.on||matchMedia('(pointer:coarse)').matches))e.preventDefault()});
 for(const id of ['hdlS','hdlE']){const h=$('#'+id);
   h.addEventListener('touchstart',e=>{e.preventDefault();selUI.drag=id==='hdlS'?'s':'e';$('#hlbar').hidden=true},{passive:false});
   h.addEventListener('touchmove',e=>{e.preventDefault();const t=e.touches[0];const w=wordBounds(t.clientX,t.clientY-30);if(!w)return;
@@ -680,6 +687,9 @@ document.addEventListener('selectionchange',()=>{
 $('#hlbar').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||!lastSel)return;const s=lastSel;
   if(b.dataset.a==='dict'){const ctx=sentenceAt(s.s,s.e);clearSel();getSelection().removeAllRanges();sheetDict(s.text,ctx);return}
+  if(b.dataset.a==='gtr'){const t=s.text.replace(/\s+/g,' ').trim().slice(0,4500);clearSel();getSelection().removeAllRanges();
+    const a=document.createElement('a');a.href='https://translate.google.com/?sl=auto&tl=es&op=translate&text='+encodeURIComponent(t);a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();return}
+  if(b.dataset.a==='share'){const t=s.text.replace(/\s+/g,' ').trim();try{await navigator.share({text:t})}catch(err){if(err.name!=='AbortError'){try{await navigator.clipboard.writeText(t);toast('Texto copiado')}catch(e2){toast('No se pudo compartir')}}}clearSel();return}
   if(b.dataset.a==='copy'){try{await navigator.clipboard.writeText(s.text);toast('Texto copiado')}catch(err){toast('No se pudo copiar')}clearSel();return}
   clearSel();getSelection().removeAllRanges();
   const n={id:uid(),book:B.id,type:'hl',ch:cur,s:s.s,e:s.e,text:s.text.replace(/\s+/g,' ').trim().slice(0,800),color:b.dataset.c,note:'',frac:posFrac(),t:Date.now()};
@@ -759,6 +769,7 @@ function sheetSet(){
   <div class="opt"><span>Pasar página</span>${seg('mode',[['pag','Páginas'],['scroll','Desplazamiento']])}</div>
   <div class="opt"><span>Tamaño de letra</span><div class="stp"><button data-size="-1" aria-label="Más pequeña">A−</button><b>${set.size}px</b><button data-size="1" aria-label="Más grande">A+</button></div></div>
   <div class="opt"><span>Tema</span><div class="seg" style="gap:10px">${th.map(([v,b,i,l])=>`<button data-set="theme" data-v="${v}" aria-label="${l}" style="flex-direction:column;gap:4px;padding:2px;background:none;min-width:56px"><span class="sw${set.theme===v?' on':''}" style="background:${b};color:${i};display:grid;place-items:center">Aa</span><small style="font-size:12px;color:var(--${set.theme===v?'ink':'mute'})">${l}</small></button>`).join('')}</div>${set.theme==='auto'?'<p class="small" style="margin:8px 0 0">Sigue el modo oscuro de tu teléfono.</p>':''}</div>
+  <div class="opt"><span>Seleccionar texto</span>${seg('sel',[['app','Precisa (de la app)'],['sys','Del teléfono']])}<p class="small" style="margin:8px 0 0">${set.sel==='sys'?'Usa la selección de Android, con su menú (Traductor de Google, buscar, etc.).':'Palabra por palabra, con tiradores. Para Traductor de Google usa «Google» o «Compartir» en la barra.'}</p></div>
   <div class="opt"><span>Al tocar una palabra</span>${seg('tap',[['page','Pasa la página'],['dict','La traduce']])}${set.tap==='dict'?'<p class="small" style="margin:8px 0 0">Toca cualquier palabra para ver su traducción, fonética y sonido. Para pasar de página, desliza o toca los márgenes.</p>':''}</div>
   <div class="opt"><span>Fuente</span>${seg('font',FONTS.map(f=>[f,f==='Atkinson Hyperlegible'?'Atkinson':f]))}</div>
   <div class="opt"><span>Interlineado</span>${seg('lh',[[1.4,'Compacto'],[1.6,'Normal'],[1.85,'Amplio']])}</div>
@@ -1157,7 +1168,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.16-i';
+const APP_V='2026.12.16-j';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
