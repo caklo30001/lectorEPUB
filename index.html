@@ -789,7 +789,7 @@ async function addBuf(buf,fl,keys){
 let imp=null,wakeLock=null;
 function showImp(){const e=$('#imp');if(!imp){e.hidden=true;return}e.hidden=false;
   const pc=imp.n?Math.round(imp.i/imp.n*100):0;
-  e.innerHTML=`<div class="r"><b>${imp.done?'Importación terminada':`Importando ${imp.i} de ${imp.n}`}</b>${imp.done?'<button data-impok>Cerrar</button>':imp.wait?'<button class="btn" data-impgo>Toca para continuar</button>':'<button data-impstop>Detener</button>'}</div><p>${esc(imp.msg||'')}</p><div class="bar"><i style="width:${pc}%"></i></div><p>${imp.ok} añadidos${imp.dup?` · ${imp.dup} ya estaban (no se duplicaron)`:''}${imp.bad?` · ${imp.bad} con error`:''}${imp.skip?` · ${imp.skip} no eran EPUB (ignorados)`:''}${imp.up?` · ${imp.up} subidos a Drive`:''}${imp.del?` · ${imp.del} borrados del teléfono`:''}${imp.delErr?` · ${imp.delErr} no se pudieron borrar`:''}</p>${imp.done&&imp.dups.length?`<details><summary>Ver los ${imp.dups.length} que ya estaban</summary><ul>${imp.dups.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}`}
+  e.innerHTML=`<div class="r"><b>${imp.done?'Importación terminada':`Importando ${imp.i} de ${imp.n}`}</b>${imp.done?'<button data-impok>Cerrar</button>':imp.wait?'<button class="btn" data-impgo>Toca para continuar</button>':'<button data-impstop>Detener</button>'}</div><p>${esc(imp.msg||'')}</p><div class="bar"><i style="width:${pc}%"></i></div><p>${imp.ok} ${imp.ok===1?'añadido':'añadidos'}${imp.dup?` · ${imp.dup} ya estaban (no se duplicaron)`:''}${imp.bad?` · ${imp.bad} con error`:''}${imp.skip?` · ${imp.skip} no eran EPUB (ignorados)`:''}${imp.up?` · ${imp.up} subidos a Drive`:''}${imp.del?` · ${imp.del} borrados del teléfono`:''}${imp.delErr?` · ${imp.delErr} no se pudieron borrar`:''}</p>${imp.done&&imp.dups.length?`<details><summary>Ver los ${imp.dups.length} que ya estaban</summary><ul>${imp.dups.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}`}
 async function addFiles(files,delOrig){
   if(imp&&!imp.done){toast('Ya hay una importación en curso');return}
   const batch=files.length>5;const toDrive=driveOn();delOrig=!!delOrig&&toDrive;
@@ -1212,6 +1212,12 @@ let toT;function toast(m,act){const t=$('#toast');t.textContent=m;t.classList.to
   updDriveBtn();
   if(!inFrame&&DRV.cid)loadGis().catch(()=>{});
   if(driveOn()){if(DRV.token)sync(false);else{needAuth=true;updDriveBtn()}}
+  if(/[?&]compartido=1/.test(location.search)){
+    try{history.replaceState(null,'',location.pathname)}catch(e){}
+    try{const c=await caches.open('lector-compartidos');const ks=await c.keys();const fs=[];
+      for(const k of ks){const r=await c.match(k);if(r){fs.push(new File([await r.blob()],decodeURIComponent(r.headers.get('X-Nombre')||'libro.epub'),{type:r.headers.get('Content-Type')||''}))}await c.delete(k)}
+      if(fs.length){addFiles(fs);return}else toast('No llegó ningún libro')}catch(e){console.error(e);toast('No se pudo recibir el libro')}
+  }
   if(last&&typeof JSZip!=='undefined'){const b=await S.get('books',last).catch(()=>null);if(b&&(isLocal(b)&&await S.get('files',last)))openBook(last);else if(!b)try{localStorage.removeItem('lector-ultimo')}catch(e){}}
 })();
 }
