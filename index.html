@@ -332,9 +332,15 @@ const xml=t=>new DOMParser().parseFromString(t,'application/xml');
 
 async function parseEpub(buf){
   const zip=await JSZip.loadAsync(buf);
-  const rd=p=>zip.file(p)||zip.file(safeDecode(p))||null;
-  const cf=rd('META-INF/container.xml');if(!cf)throw new Error('Falta container.xml');
-  const opfPath=xml(await cf.async('string')).getElementsByTagNameNS('*','rootfile')[0].getAttribute('full-path');
+  // búsqueda tolerante: algunos EPUB traen rutas con mayúsculas distintas, «./» o barras invertidas
+  const low=new Map();for(const n of Object.keys(zip.files)){const k=n.replace(/\\/g,'/').replace(/^\.\//,'').toLowerCase();if(!low.has(k))low.set(k,zip.files[n])}
+  const rd=p=>{if(!p)return null;const d=safeDecode(p);return zip.file(p)||zip.file(d)||low.get(p.replace(/^\.\//,'').toLowerCase())||low.get(d.replace(/^\.\//,'').toLowerCase())||null};
+  let opfPath=null;
+  const cf=rd('META-INF/container.xml')||[...low.entries()].find(([k])=>/(^|\/)meta-inf\/container\.xml$/.test(k))?.[1];
+  if(cf){try{opfPath=xml(await cf.async('string')).getElementsByTagNameNS('*','rootfile')[0]?.getAttribute('full-path')||null}catch(e){}}
+  if(!opfPath||!rd(opfPath)){const o=Object.keys(zip.files).find(n=>/\.opf$/i.test(n));if(o)opfPath=o}
+  if(!opfPath){const err=new Error(Object.keys(zip.files).length?'No parece un EPUB: no tiene el archivo de contenido (.opf)':'El archivo está vacío o no es un EPUB');throw err}
+  opfPath=opfPath.replace(/\\/g,'/').replace(/^\.\//,'');
   const base=dirOf(opfPath);
   const opf=xml(await rd(opfPath).async('string'));
   const q=n=>[...opf.getElementsByTagNameNS('*',n)];
@@ -378,8 +384,8 @@ async function parseEpub(buf){
   return{zip,rd,title,author,spine,toc,labels,sizes,pre,total:tot,coverPath,findSpine,texts:[],urls:new Map()};
 }
 
-async function prepared(i){
-  const it=B.spine[i];const f=B.rd(it.href);const txt=f?await f.async('string'):'';
+async function prepared(i,bk=B){
+  const it=bk.spine[i];if(!it)return null;const f=bk.rd(it.href);const txt=f?await f.async('string'):'';
   let doc=new DOMParser().parseFromString(txt,'application/xhtml+xml');
   if(doc.getElementsByTagName('parsererror').length||!doc.body)doc=new DOMParser().parseFromString(txt,'text/html');
   const body=doc.body||doc.documentElement;const dir=dirOf(it.href);
@@ -397,7 +403,7 @@ async function prepared(i){
   }
   return body;
 }
-async function chText(i){if(B.texts[i]==null)B.texts[i]=(await prepared(i)).textContent;return B.texts[i]}
+async function chText(i,bk=B){if(!bk)return'';if(bk.texts[i]==null){const body=await prepared(i,bk).catch(()=>null);bk.texts[i]=body?.textContent||''}return bk.texts[i]||''}
 async function blobUrl(p){if(B.urls.has(p))return B.urls.get(p);const f=B.rd(p);if(!f)return null;const u=URL.createObjectURL(new Blob([await f.async('uint8array')],{type:mimeOf(p)}));B.urls.set(p,u);return u}
 
 /* ---------- lector ---------- */
@@ -448,6 +454,7 @@ function paintHl(n){const m=wrap(n.s,n.e,'hl'+(n.note?' note':''),n.id,n.color);
 async function openChapter(i,o={}){
   const tok=++rendering;
   const body=await prepared(i);if(tok!==rendering)return;
+  if(!body){toast('No se pudo leer este capítulo');return}
   if(B.texts[i]==null)B.texts[i]=body.textContent;
   col.replaceChildren(...[...body.childNodes].map(n=>document.importNode(n,true)));
   cur=i;pg.scrollLeft=0;pg.scrollTop=0;
@@ -484,7 +491,7 @@ function sampleCpp(){
 async function countBookText(){
   const bk=B;if(!bk||bk.tlen)return;
   if(Array.isArray(meta?.tlen)&&meta.tlen.length===bk.spine.length){bk.tlen=meta.tlen;updateInfo();return}
-  const t=[];for(let i=0;i<bk.spine.length;i++){if(B!==bk)return;t.push((await chText(i)).length);if(i%5===4)await new Promise(r=>setTimeout(r,0))}
+  const t=[];for(let i=0;i<bk.spine.length;i++){if(B!==bk)return;t.push((await chText(i,bk)).length);if(i%5===4)await new Promise(r=>setTimeout(r,0))}
   bk.tlen=t;if(meta&&B===bk){meta.tlen=t;S.put('books',meta).catch(()=>{})}updateInfo();
 }
 function bookPages(){
@@ -930,7 +937,7 @@ async function addBuf(buf,fl,keys){
 let imp=null,wakeLock=null;
 function showImp(){const e=$('#imp');if(!imp){e.hidden=true;return}e.hidden=false;
   const pc=imp.n?Math.round(imp.i/imp.n*100):0;
-  e.innerHTML=`<div class="r"><b>${imp.check?(imp.done?(imp.title?imp.title+': terminado':'Revisión de Drive terminada'):`Comprobando ${imp.i} de ${imp.n}`):imp.done?'Importación terminada':`Importando ${imp.i} de ${imp.n}`}</b>${imp.done?'<button data-impok>Cerrar</button>':imp.wait?'<button class="btn" data-impgo>Toca para continuar</button>':'<button data-impstop>Detener</button>'}</div><p>${esc(imp.msg||'')}</p><div class="bar"><i style="width:${pc}%"></i></div>${imp.check?'':`<p>${imp.ok} ${imp.ok===1?'añadido':'añadidos'}`}${imp.check?'<p style="display:none">':''}${imp.dup?` · ${imp.dup} ya estaban (no se duplicaron)`:''}${imp.bad?` · ${imp.bad} con error`:''}${imp.skip?` · ${imp.skip} no eran EPUB (ignorados)`:''}${imp.up?` · ${imp.up} ${imp.up===1?'subido':'subidos'} a Drive`:''}${imp.del?` · ${imp.del} borrados del teléfono`:''}${imp.delErr?` · ${imp.delErr} no se pudieron borrar`:''}</p>${imp.done&&imp.dups.length?`<details><summary>Ver los ${imp.dups.length} que ya estaban</summary><ul>${imp.dups.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}`}
+  e.innerHTML=`<div class="r"><b>${imp.check?(imp.done?(imp.title?imp.title+': terminado':'Revisión de Drive terminada'):`Comprobando ${imp.i} de ${imp.n}`):imp.done?'Importación terminada':`Importando ${imp.i} de ${imp.n}`}</b>${imp.done?'<button data-impok>Cerrar</button>':imp.wait?'<button class="btn" data-impgo>Toca para continuar</button>':'<button data-impstop>Detener</button>'}</div><p>${esc(imp.msg||'')}</p><div class="bar"><i style="width:${pc}%"></i></div>${imp.check?'':`<p>${imp.ok} ${imp.ok===1?'añadido':'añadidos'}`}${imp.check?'<p style="display:none">':''}${imp.dup?` · ${imp.dup} ya estaban (no se duplicaron)`:''}${imp.bad?` · ${imp.bad} con error`:''}${imp.skip?` · ${imp.skip} no eran EPUB (ignorados)`:''}${imp.up?` · ${imp.up} ${imp.up===1?'subido':'subidos'} a Drive`:''}${imp.del?` · ${imp.del} borrados del teléfono`:''}${imp.delErr?` · ${imp.delErr} no se pudieron borrar`:''}</p>${imp.done&&imp.bads?.length?`<details><summary>Ver los ${imp.bads.length} con error</summary><ul>${imp.bads.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}${imp.done&&imp.dups.length?`<details><summary>Ver los ${imp.dups.length} que ya estaban</summary><ul>${imp.dups.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}`}
 async function addFiles(files,delOrig){
   if(imp&&!imp.done){toast('Ya hay una importación en curso');return}
   const batch=files.length>5;const toDrive=driveOn();delOrig=!!delOrig&&toDrive;
@@ -949,7 +956,7 @@ async function addFiles(files,delOrig){
     if(imp.stop)break;imp.i++;imp.msg=it.name;showImp();
     if(!/\.epub$/i.test(it.name)&&it.file?.type!=='application/epub+zip'){imp.skip=(imp.skip||0)+1;continue}
     let r;
-    try{const file=it.file||await it.get();r=await addBuf(await file.arrayBuffer(),fl,keys)}catch(e){console.error(e);imp.bad++;continue}
+    try{const file=it.file||await it.get();r=await addBuf(await file.arrayBuffer(),fl,keys)}catch(e){const m=/central directory|zip/i.test(e?.message||'')?'No es un EPUB válido (el archivo no es un ZIP o está dañado)':(e?.message||String(e));logErr('importar',m,it.name);imp.bad++;(imp.bads=imp.bads||[]).push(`${it.name}: ${m}`);continue}
     if(r.dup){imp.dup++;imp.dups.push(it.name);const gone=r.inDrive&&await verifyRemote(await S.get('books',kid.get(r.k)))&&await tryDel(it);if(!gone)await linkSrc(kid.get(r.k),it);if(imp.i%10===0)renderLib();continue}
     kid.set(r.k,r.id);
     imp.ok++;let gone=false;
@@ -982,7 +989,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.16-a';
+const APP_V='2026.12.16-b';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
