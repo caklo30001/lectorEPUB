@@ -812,9 +812,11 @@ sheet.addEventListener('click',async e=>{
     if(B&&B.id===b.id&&meta){meta.title=t;meta.author=a;$('#rtitle').textContent=t}
     if(b.driveId&&driveOn())api(`files/${b.driveId}?fields=id`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:safeName(t)+'.epub'})}).catch(()=>{});
     syncSoon(1500);renderLib();toast('Cambios guardados');sheetBook(b.id);return}
-  if(d.delbook){const b=await S.get('books',d.delbook);let note='';if(b?.src&&$('#delOrigOne')?.checked){note=await delOriginal(b)?' y del teléfono':' (no se pudo borrar el archivo del teléfono)'}await delBook(d.delbook,note);closeSheet();return}
-  if(d.delorig){const b=await S.get('books',d.delorig);if(await delOriginal(b)){toast('Archivo original borrado del teléfono. Sigue en Drive.');sheetBook(b.id)}else toast('No se pudo borrar el archivo. Revisa el permiso de la carpeta.');return}
-  if('unloadok' in d){const orig=$('#unOrig')?.checked;let k=0,o=0,f=0;closeSheet();for(const b of await S.all('books')){if(!b.driveId||(B&&B.id===b.id))continue;if(!await verifyRemote(b).catch(()=>false)){f++;continue}if(isLocal(b)){await S.del('files',b.id).catch(()=>{});b.local=false;await S.put('books',b);k++}if(orig&&b.src){if(await delOriginal(b))o++;else f++}}
+  if(d.delbook){const b=await S.get('books',d.delbook);let note='';if(b?.src&&$('#delOrigOne')?.checked){const r=await delOriginal(b,false);note=r==='ok'?' y del teléfono':` (${DELMSG[r]})`}await delBook(d.delbook,note);closeSheet();return}
+  if(d.delorig){const b=await S.get('books',d.delorig);if(driveOn()&&!await getToken(false)){try{await getToken(true)}catch(e){}}const r=await delOriginal(b,true);toast(r==='ok'?'Archivo borrado del teléfono. Sigue en Drive.':DELMSG[r]);if(r==='ok')sheetBook(b.id);return}
+  if(d.linkfind){const id=d.linkfind;await linkFolder();const back=d.back;if(back==='del')sheetAskDel(id);else sheetBook(id);return}
+  if('linkall' in d){closeSheet();await linkFolder();return}
+  if('unloadok' in d){const orig=$('#unOrig')?.checked;let k=0,o=0,f=0;closeSheet();if(driveOn()&&!await getToken(false)){try{await getToken(true)}catch(e){toast('Reconecta Google Drive para comprobar las copias');return}}for(const b of await S.all('books')){if(!b.driveId||(B&&B.id===b.id))continue;if(!await verifyRemote(b).catch(()=>false)){f++;continue}if(isLocal(b)){await S.del('files',b.id).catch(()=>{});b.local=false;await S.put('books',b);k++}if(orig&&b.src){if(await delOriginal(b,false)==='ok')o++;else f++}}
     toast(['Listo',k?`${k} copias de la app quitadas`:'',orig?`${o} originales borrados`:'',f?`${f} no se tocaron (copia en Drive incompleta o sin permiso)`:''].filter(Boolean).join(' · ')+'. Siguen en Drive.');renderLib();return}
   if(d.sort){sortBy=d.sort;lsSet('lector-orden',sortBy);closeSheet();renderLib();return}
   if('newfolder' in d){sheetFolderForm('new',d.book);return}
@@ -927,6 +929,7 @@ async function sheetBook(id){
   ${!isLocal(b)&&b.driveId&&!b.broken?row(`data-dl="${esc(id)}"`,IC.down,'Descargar para leer sin conexión',''):''}
   ${isLocal(b)&&b.driveId?row(`data-unload="${esc(id)}"`,IC.phone,'Quitar la copia de la app','Libera espacio; el libro sigue en Drive'):''}
   ${b.src&&b.driveId?row(`data-delorig="${esc(id)}"`,IC.trash,'Borrar el archivo original del teléfono','Solo si la copia en Drive está completa'):''}`:''}
+  ${!b.src&&canDir()?row(`data-linkfind="${esc(id)}"`,IC.phone,'Buscar su archivo en el teléfono','Para poder borrar el original desde la app'):''}
   <p class="sec">Más</p>
   ${row(`data-editbook="${esc(id)}"`,IC.edit,'Editar título y autor','')}
   ${row(`data-askdel="${esc(id)}"`,IC.trash,'Eliminar de la biblioteca','','red')}`);
@@ -934,17 +937,40 @@ async function sheetBook(id){
 async function sheetAskDel(id){
   const b=await S.get('books',id);if(!b)return;
   openSheet('askdel',head('¿Eliminar este libro?')+`<p style="margin:6px 0 10px"><b>${esc(b.title)}</b> se quitará de tu biblioteca${b.driveId?' y de tu Drive (queda en la papelera de Drive 30 días)':''}, junto con su progreso, marcadores y notas.</p>
-  ${b.src?`<label style="display:flex;gap:12px;align-items:flex-start;padding:8px 0;cursor:pointer"><input type="checkbox" id="delOrigOne" checked style="width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--acc)"><span style="font-size:15px">También borrar el archivo del teléfono<br><span class="small">${esc(b.src.path)}</span></span></label>`:`<p class="small">El archivo original que tengas en el teléfono no se toca. ${canDir()?'Para que la app pueda borrarlo, añade tus libros con «Elegir una carpeta»: así queda vinculado.':'Puedes borrarlo con la app Archivos.'}</p>`}
+  ${b.src?`<label style="display:flex;gap:12px;align-items:flex-start;padding:8px 0;cursor:pointer"><input type="checkbox" id="delOrigOne" checked style="width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--acc)"><span style="font-size:15px">También borrar el archivo del teléfono<br><span class="small">${esc(b.src.path)}</span></span></label>`:(canDir()?`<div class="dstat" style="align-items:flex-start">${IC.phone}<div style="flex:1">La app todavía no sabe dónde está el archivo de este libro en tu teléfono, así que no puede borrarlo.<br><button class="btn alt" data-linkfind="${esc(id)}" data-back="del" style="margin-top:8px">Buscar su archivo en una carpeta</button></div></div>`:`<p class="small">El archivo original que tengas en el teléfono no se toca; puedes borrarlo con la app Archivos.</p>`)}
   <div class="acts2" style="margin-top:12px"><button class="btn danger" data-delbook="${esc(id)}" style="background:#d92d20;color:#fff!important">${IC.trash}Eliminar</button><button class="btn alt" data-x>Cancelar</button></div>`);
 }
-async function delOriginal(b){
-  if(!b?.src)return true;
-  if(!await verifyRemote(b).catch(()=>false)){toast('No se borró: la copia en Drive no está completa');return false}
-  try{const d=b.src.dir;
-    if(d.queryPermission&&(await d.queryPermission({mode:'readwrite'}))!=='granted'){if((await d.requestPermission({mode:'readwrite'}))!=='granted')return false}
-    await d.removeEntry(b.src.name);
-  }catch(e){if(e.name!=='NotFoundError'){console.error(e);return false}}
-  delete b.src;await S.put('books',b).catch(()=>{});return true;
+// borra el archivo original del teléfono. verify=true: solo si la copia en Drive está completa (cuando el libro se queda en la biblioteca)
+async function dirPerm(d){
+  try{if(!d.queryPermission)return true;if((await d.queryPermission({mode:'readwrite'}))==='granted')return true;return (await d.requestPermission({mode:'readwrite'}))==='granted'}catch(e){logErr('borrar','permiso: '+(e.message||e));return false}
+}
+async function delOriginal(b,verify=true){
+  if(!b?.src)return 'nolink';
+  const d=b.src.dir;
+  if(!await dirPerm(d))return 'perm';
+  if(verify){let ok=false;try{ok=await verifyRemote(b)}catch(e){if(e.auth)return 'auth'}if(!ok)return 'incomplete'}
+  try{await d.removeEntry(b.src.name)}catch(e){if(e.name!=='NotFoundError'){logErr('borrar',`«${b.title}»: ${e.name} ${e.message}`,b.src.path);return 'fail'}}
+  delete b.src;await S.put('books',b).catch(()=>{});return 'ok';
+}
+const DELMSG={ok:'Archivo borrado del teléfono',nolink:'La app no sabe dónde está el archivo: vincúlalo primero',perm:'Android no dio permiso para modificar esa carpeta',auth:'Reconecta Google Drive (la nube) para comprobar la copia antes de borrar',incomplete:'No se borró: la copia en Drive no está completa',fail:'No se pudo borrar el archivo (mira el registro de errores)'};
+// vincula libros de la biblioteca con sus archivos en una carpeta del teléfono (por tamaño exacto; si hay empate, por título)
+async function linkFolder(){
+  let dir;
+  try{dir=await window.showDirectoryPicker({id:'libros',mode:'readwrite'})}
+  catch(e){if(e.name!=='AbortError'){toast(e.name==='SecurityError'?'Android no permite esa carpeta. Elige una subcarpeta (por ejemplo dentro de Descargas o Documentos).':'No se pudo abrir la carpeta');logErr('vincular',e)}return null}
+  toast('Buscando tus libros en la carpeta…');
+  let items=[];try{items=await collectEpubs(dir,'')}catch(e){toast('No se pudo leer la carpeta');logErr('vincular',e);return null}
+  const books=await S.all('books');const bySize=new Map();for(const b of books)if(b.size){const a=bySize.get(b.size)||[];a.push(b);bySize.set(b.size,a)}
+  let n=0;
+  for(const it of items){
+    let f;try{f=await it.get()}catch(e){continue}
+    const cand=bySize.get(f.size);if(!cand)continue;
+    let b=cand.length===1?cand[0]:null;
+    if(!b){try{const p=await parseEpub(await f.arrayBuffer());b=cand.find(x=>keyOf(x)===bookKey(p.title,p.author,f.size)||x.title===p.title)||null}catch(e){}}
+    if(b&&(!b.src||b.src.path!==it.name)){b.src={dir:it.dir,name:it.fname,path:it.name};await S.put('books',b);n++}
+  }
+  toast(n?`${n} ${n===1?'libro vinculado':'libros vinculados'} con su archivo`:`No encontré en esa carpeta archivos de tus libros (${items.length} EPUB revisados)`);
+  renderLib();return n;
 }
 function sheetFolderForm(kind,book){
   const f=kind==='ren'?folders.find(x=>x.id===curF):null;
@@ -1049,7 +1075,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.16-d';
+const APP_V='2026.12.16-e';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
@@ -1495,6 +1521,7 @@ async function sheetDrive(){
     <p class="sec">Herramientas</p>
     <button class="mrow" data-dcheck>${IC.shield}<span class="tx"><b>Comprobar libros en Drive</b><small>Revisa que cada copia esté completa y repara las que pueda</small></span>${IC.chev}</button>
     <button class="mrow" data-dclean>${IC.broom}<span class="tx"><b>Limpiar repetidos</b><small>Manda copias repetidas o vacías a la papelera de Drive (30 días para recuperarlas)</small></span>${IC.chev}</button>
+    ${canDir()?`<button class="mrow" data-linkall>${IC.phone}<span class="tx"><b>Vincular archivos del teléfono</b><small>Elige la carpeta de tus EPUB para poder borrarlos desde la app</small></span>${IC.chev}</button>`:''}
     <button class="mrow" data-errs>${IC.log}<span class="tx"><b>Registro de errores</b><small>${ne?`${ne} ${ne===1?'error guardado':'errores guardados'}: cópialos y envíalos`:'Sin errores'}</small></span>${IC.chev}</button>
     <button class="mrow red" data-ddiscask>${IC.close}<span class="tx"><b>Desconectar Google Drive</b><small>Tus libros siguen en el teléfono y en Drive</small></span>${IC.chev}</button>`;
   }
