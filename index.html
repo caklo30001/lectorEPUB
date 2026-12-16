@@ -989,7 +989,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.16-b';
+const APP_V='2026.12.16-c';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
@@ -1319,7 +1319,9 @@ async function sync(interactive){
 async function doSync(){
   const ids=await ensureIds();
   // libros nuevos de este teléfono -> Drive
-  for(const b of await S.all('books'))if(!b.driveId&&isLocal(b)){try{await uploadBook(b.id);const nb=await S.get('books',b.id);if(!await verifyRemote(nb)){const bad=nb.driveId;nb.driveId=null;nb.upErr='Google guardó una copia incompleta; se volverá a intentar. El libro sigue en el teléfono.';await S.put('books',nb);const tr=lsGet('lector-papelera',[]);tr.push(bad);lsSet('lector-papelera',JSON.stringify(tr))}}catch(e){if(e.auth)throw e;console.error(e);const x=await S.get('books',b.id);if(x){x.upErr=String(e.message||e).slice(0,180);x.upErrAt=Date.now();await S.put('books',x)}}}
+  for(const b of await S.all('books'))if(!b.driveId&&isLocal(b)){
+    if(!await S.get('files',b.id).catch(()=>null)){b.local=false;b.broken=true;b.upErr='No hay copia de este libro ni en el teléfono ni en Drive. Vuelve a añadirlo con +: conserva su progreso y notas.';await S.put('books',b);logErr('sincronizar',`«${b.title}» no tiene archivo guardado; marcado para volver a añadir`);continue}
+    try{await uploadBook(b.id);const nb=await S.get('books',b.id);if(!await verifyRemote(nb)){const bad=nb.driveId;nb.driveId=null;nb.upErr='Google guardó una copia incompleta; se volverá a intentar. El libro sigue en el teléfono.';await S.put('books',nb);const tr=lsGet('lector-papelera',[]);tr.push(bad);lsSet('lector-papelera',JSON.stringify(tr))}}catch(e){if(e.auth)throw e;console.error(e);const x=await S.get('books',b.id);if(x){x.upErr=String(e.message||e).slice(0,180);x.upErrAt=Date.now();await S.put('books',x)}}}
   // papelera pendiente
   const tr=lsGet('lector-papelera',[]);
   for(const fid of tr.slice()){try{await api(`files/${fid}?fields=id`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})})}catch(e){if(e.auth)throw e}tr.splice(tr.indexOf(fid),1);lsSet('lector-papelera',JSON.stringify(tr))}
