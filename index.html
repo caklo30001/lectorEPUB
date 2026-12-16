@@ -344,7 +344,7 @@ async function rmNote(id){await S.del('notes',id).catch(()=>{});await addTomb(id
 const isLocal=b=>b.local!==false;
 
 /* ---------- ajustes ---------- */
-const DEF={fs:'on',mode:'pag',tap:'page',size:19,font:'Literata',lh:1.6,theme:'auto',margin:'normal',align:'justify'};
+const DEF={opt:'on',fs:'on',mode:'pag',tap:'page',size:19,font:'Literata',lh:1.6,theme:'auto',margin:'normal',align:'justify'};
 let set={...DEF};try{Object.assign(set,JSON.parse(localStorage.getItem('lector-ajustes')||'{}'))}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('lector-ajustes',JSON.stringify(set))}catch(e){}};
 const MARG={estrecho:14,normal:26,amplio:44};
@@ -778,6 +778,7 @@ function sheetHl(id){
 
 async function delNote(id){const n=notes.find(x=>x.id===id);if(!n)return;notes=notes.filter(x=>x!==n);if(n.type==='hl'&&n.ch===cur)unwrap(id);await rmNote(id);updateInfo()}
 
+sheet.addEventListener('change',e=>{if(e.target.id==='optTgl'){set.opt=e.target.checked?'on':'off';saveSet();toast(e.target.checked?'Los libros nuevos se optimizarán al subirlos':'Los libros se subirán tal cual')}});
 sheet.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if('x' in d){closeSheet();return}
@@ -799,6 +800,8 @@ sheet.addEventListener('click',async e=>{
   if(d.savehl){const n=notes.find(x=>x.id===d.savehl);if(!n)return;n.note=$('#hlNote').value.trim();col.querySelectorAll(`mark[data-id="${n.id}"]`).forEach(m=>m.classList.toggle('note',!!n.note));await putNote(n);closeSheet();toast('Nota guardada');return}
   if(d.delhl){await delNote(d.delhl);closeSheet();toast('Subrayado eliminado');return}
   if(d.askdel){sheetAskDel(d.askdel);return}
+  if(d.freephone){await freePhone(d.freephone);return}
+  if(d.pickfree){const id=d.pickfree;const n=await linkFolder();if(n!=null)await freePhone(id);return}
   if(d.editbook){const b=await S.get('books',d.editbook);if(!b)return;
     openSheet('edit',head('Editar libro')+`<form id="edForm" style="margin-top:8px"><label class="small" for="edT">Título</label><input type="search" id="edT" maxlength="200" autocomplete="off" value="${esc(b.title)}" style="margin:4px 0 12px"><label class="small" for="edA">Autor</label><input type="search" id="edA" maxlength="200" autocomplete="off" value="${esc(b.author||'')}" placeholder="Autor desconocido" style="margin-top:4px"></form>
     <div class="acts2" style="margin-top:14px"><button class="btn" data-edsave="${esc(b.id)}">Guardar</button><button class="btn alt" data-more2="${esc(b.id)}">Cancelar</button></div>
@@ -816,8 +819,7 @@ sheet.addEventListener('click',async e=>{
   if(d.delorig){const b=await S.get('books',d.delorig);if(driveOn()&&!await getToken(false)){try{await getToken(true)}catch(e){}}const r=await delOriginal(b,true);toast(r==='ok'?'Archivo borrado del teléfono. Sigue en Drive.':DELMSG[r]);if(r==='ok')sheetBook(b.id);return}
   if(d.linkfind){const id=d.linkfind;await linkFolder();const back=d.back;if(back==='del')sheetAskDel(id);else sheetBook(id);return}
   if('linkall' in d){closeSheet();await linkFolder();return}
-  if('unloadok' in d){const orig=$('#unOrig')?.checked;let k=0,o=0,f=0;closeSheet();if(driveOn()&&!await getToken(false)){try{await getToken(true)}catch(e){toast('Reconecta Google Drive para comprobar las copias');return}}for(const b of await S.all('books')){if(!b.driveId||(B&&B.id===b.id))continue;if(!await verifyRemote(b).catch(()=>false)){f++;continue}if(isLocal(b)){await S.del('files',b.id).catch(()=>{});b.local=false;await S.put('books',b);k++}if(orig&&b.src){if(await delOriginal(b,false)==='ok')o++;else f++}}
-    toast(['Listo',k?`${k} copias de la app quitadas`:'',orig?`${o} originales borrados`:'',f?`${f} no se tocaron (copia en Drive incompleta o sin permiso)`:''].filter(Boolean).join(' · ')+'. Siguen en Drive.');renderLib();return}
+  if('unloadok' in d){const orig=!!$('#unOrig')?.checked;closeSheet();await freeMany(orig);return}
   if(d.sort){sortBy=d.sort;lsSet('lector-orden',sortBy);closeSheet();renderLib();return}
   if('newfolder' in d){sheetFolderForm('new',d.book);return}
   if(d.fsel){await toggleFolder(d.book,d.fsel);await renderLib();sheetBook(d.book);return}
@@ -844,11 +846,14 @@ sheet.addEventListener('click',async e=>{
   if('dconn' in d){try{await getToken(true);lsSet('lector-drive','1');toast('Conectado con Google Drive');sheetDrive();sync(false)}catch(e){toast('No se pudo conectar: '+e.message)}return}
   if('dsync' in d){try{await getToken(true)}catch(e){}sync(true);sheetDrive();return}
   if('dcheck' in d){closeSheet();checkDrive();return}
+  if('dopt' in d){closeSheet();optimizeExisting();return}
   if('errs' in d){sheetErrors();return}
   if('coach' in d){closeSheet();showCoach();return}
   if('errcopy' in d){const t=await errReport();try{await navigator.clipboard.writeText(t);toast('Copiado. Pégalo en el chat.')}catch(e){toast('No se pudo copiar')}return}
   if('errclear' in d){try{localStorage.removeItem(ELOG_K)}catch(e){}updErrLink();sheetErrors();return}
-  if('dclean' in d){closeSheet();cleanDrive();return}
+  if('dclean' in d){scanDups();return}
+  if('dupgo' in d){applyDups();return}
+  if('drest' in d){closeSheet();restoreOriginals();return}
   if('ddiscask' in d){openSheet('ddisc',head('¿Desconectar Google Drive?')+`<p style="margin:6px 0 14px">La app dejará de sincronizar. No se borra nada: tus libros siguen en este teléfono y en tu Drive, y puedes volver a conectar cuando quieras.</p><div class="acts2"><button class="btn" data-ddisc>Desconectar</button><button class="btn alt" data-dback>Cancelar</button></div>`);return}
   if('dback' in d){sheetDrive();return}
   if('gopend' in d){closeSheet();curF='pending';lsSet('lector-carpeta',curF);renderLib();return}
@@ -925,11 +930,10 @@ async function sheetBook(id){
   <div class="bhead"><span class="cover">${coverHtml(b)}</span><div style="flex:1"><h3>${esc(b.title)}</h3><p>${esc(b.author||'Autor desconocido')}</p><div class="bar"><i style="width:${p}%"></i></div><p style="margin-top:6px">${b.progress?`${p} % leído`:'Sin empezar'}${b.pagesEst?` · unas ${b.pagesEst.toLocaleString('es')} páginas`:''}${b.size?` · ${(b.size/1048576).toFixed(1)} MB`:''}</p></div></div>
   <button class="btn full" data-openbook="${esc(id)}">${b.progress?'Continuar leyendo':'Empezar a leer'}</button>
   <p class="sec">Carpetas</p><div class="seg">${folders.map(f=>`<button data-fsel="${esc(f.id)}" data-book="${esc(id)}" class="${mine.includes(f.id)?'on':''}">${mine.includes(f.id)?'✓ ':''}${esc(f.name)}</button>`).join('')}<button data-newfolder data-book="${esc(id)}">+ Nueva carpeta</button></div>
-  ${stLine?`<p class="sec">Dónde está guardado</p><p style="margin:2px 0 4px;font-size:15px">${stLine}</p>${b.src?`<p class="small" style="margin:0">Archivo original: ${esc(b.src.path)}</p>`:''}
+  ${stLine?`<p class="sec">Dónde está guardado</p><p style="margin:2px 0 4px;font-size:15px">${stLine}</p>${b.src?`<p class="small" style="margin:0">Archivo original en el teléfono: ${esc(b.src.path)}</p>`:''}
+  ${b.driveId&&!b.broken&&(isLocal(b)||b.src||canDir())?row(`data-freephone="${esc(id)}"`,IC.phone,'Eliminar del celular','Borra la copia de la app y el archivo original para liberar espacio. El libro sigue en Drive.'):''}
   ${!isLocal(b)&&b.driveId&&!b.broken?row(`data-dl="${esc(id)}"`,IC.down,'Descargar para leer sin conexión',''):''}
-  ${isLocal(b)&&b.driveId?row(`data-unload="${esc(id)}"`,IC.phone,'Quitar la copia de la app','Libera espacio; el libro sigue en Drive'):''}
-  ${b.src&&b.driveId?row(`data-delorig="${esc(id)}"`,IC.trash,'Borrar el archivo original del teléfono','Solo si la copia en Drive está completa'):''}`:''}
-  ${!b.src&&canDir()?row(`data-linkfind="${esc(id)}"`,IC.phone,'Buscar su archivo en el teléfono','Para poder borrar el original desde la app'):''}
+  ${!b.driveId&&!b.broken&&driveOn()?'<p class="small" style="margin:4px 0 0">Podrás eliminarlo del celular cuando esté guardado en Drive.</p>':''}`:''}
   <p class="sec">Más</p>
   ${row(`data-editbook="${esc(id)}"`,IC.edit,'Editar título y autor','')}
   ${row(`data-askdel="${esc(id)}"`,IC.trash,'Eliminar de la biblioteca','','red')}`);
@@ -953,21 +957,63 @@ async function delOriginal(b,verify=true){
   delete b.src;await S.put('books',b).catch(()=>{});return 'ok';
 }
 const DELMSG={ok:'Archivo borrado del teléfono',nolink:'La app no sabe dónde está el archivo: vincúlalo primero',perm:'Android no dio permiso para modificar esa carpeta',auth:'Reconecta Google Drive (la nube) para comprobar la copia antes de borrar',incomplete:'No se borró: la copia en Drive no está completa',fail:'No se pudo borrar el archivo (mira el registro de errores)'};
+async function getDirs(){const r=await S.get('notes','__dirs').catch(()=>null);return r?.list||[]}
+async function rememberDir(d){
+  const L=await getDirs();for(const x of L){try{if(await x.isSameEntry(d))return}catch(e){}}
+  L.push(d);await S.put('notes',{id:'__dirs',type:'dirs',list:L.slice(-6)}).catch(e=>logErr('carpetas','No se pudo recordar la carpeta: '+(e.message||e)));
+}
+// busca en las carpetas ya autorizadas los archivos de los libros sin vincular (por tamaño exacto)
+async function autoLink(books){
+  const need=books.filter(b=>!b.src&&(b.origSize||b.size));if(!need.length)return 0;
+  const bySize=new Map();for(const b of need){const z=b.origSize||b.size;if(!bySize.has(z))bySize.set(z,[]);bySize.get(z).push(b)}
+  let n=0;
+  for(const d of await getDirs()){
+    if(!await dirPerm(d))continue;let items=[];
+    try{items=await collectEpubs(d,'')}catch(e){logErr('carpetas',`No se pudo leer «${d.name}»: ${e.name} ${e.message}`);continue}
+    for(const it of items){let f;try{f=await it.get()}catch(e){continue}const c=bySize.get(f.size);if(!c||!c.length)continue;
+      const b=c.shift();b.src={dir:it.dir,name:it.fname,path:(d.name?d.name+'/':'')+it.name};await S.put('books',b);n++}
+  }
+  return n;
+}
+// «Eliminar del celular»: comprueba Drive, quita la copia de la app y borra el archivo original
+async function freePhone(id){
+  let b=await S.get('books',id);if(!b)return;
+  const fail=(step,msg,err)=>{logErr('eliminar del celular',`«${b.title}» · ${step}: ${msg}${err?` [${err.name||''} ${err.message||err}]`:''}`,b.src?.path);toast(msg+' · Detalle en el registro de errores');sheetBook(id)};
+  // permisos primero, mientras dura el toque
+  const dirs=b.src?[b.src.dir]:await getDirs();for(const d of dirs)await dirPerm(d);
+  if(!b.driveId)return fail('Drive','Aún no está en Drive; no se borró nada');
+  if(!await getToken(false)){try{await getToken(true)}catch(e){return fail('Drive','Reconecta Google Drive para comprobar la copia',e)}}
+  let ok=false;try{ok=await verifyRemote(b)}catch(e){return fail('Drive','No se pudo comprobar la copia en Drive',e)}
+  if(!ok)return fail('Drive','La copia en Drive no está completa; no se borró nada');
+  toast('Liberando espacio…');
+  if(isLocal(b)&&!(B&&B.id===b.id)){await S.del('files',b.id).catch(()=>{});b.local=false;await S.put('books',b)}
+  if(!b.src&&canDir()){await autoLink([b]);b=await S.get('books',id)}
+  if(!b.src){
+    if(!canDir()){toast('Se quitó la copia de la app. Este teléfono no permite borrar el archivo original desde aquí.');sheetBook(id);renderLib();return}
+    const known=(await getDirs()).map(d=>d.name).filter(Boolean);
+    openSheet('free',head('¿Dónde está el archivo?')+`<p style="margin:6px 0 10px">Ya se quitó la copia de la app. Para borrar también el archivo original, elige la carpeta del teléfono donde guardas tus libros.${known.length?` No lo encontré en: <b>${known.map(esc).join(', ')}</b>.`:''}</p><p class="small">Si ya no tienes ese archivo en el teléfono, no hace falta hacer nada más.</p><div class="acts2" style="margin-top:12px"><button class="btn" data-pickfree="${esc(id)}">Elegir carpeta</button><button class="btn alt" data-more2="${esc(id)}">Listo</button></div>`);
+    if(known.length)logErr('eliminar del celular',`«${b.title}»: no encontré su archivo (${(b.size/1048576).toFixed(2)} MB) en ${known.join(', ')}`);
+    renderLib();return;
+  }
+  const r=await delOriginal(b,false);
+  if(r==='ok'){toast('Eliminado del celular. Sigue en Drive.');renderLib();sheetBook(id)}
+  else fail('archivo original',DELMSG[r]);
+}
 // vincula libros de la biblioteca con sus archivos en una carpeta del teléfono (por tamaño exacto; si hay empate, por título)
 async function linkFolder(){
   let dir;
   try{dir=await window.showDirectoryPicker({id:'libros',mode:'readwrite'})}
   catch(e){if(e.name!=='AbortError'){toast(e.name==='SecurityError'?'Android no permite esa carpeta. Elige una subcarpeta (por ejemplo dentro de Descargas o Documentos).':'No se pudo abrir la carpeta');logErr('vincular',e)}return null}
-  toast('Buscando tus libros en la carpeta…');
+  rememberDir(dir);toast('Buscando tus libros en la carpeta…');
   let items=[];try{items=await collectEpubs(dir,'')}catch(e){toast('No se pudo leer la carpeta');logErr('vincular',e);return null}
-  const books=await S.all('books');const bySize=new Map();for(const b of books)if(b.size){const a=bySize.get(b.size)||[];a.push(b);bySize.set(b.size,a)}
+  const books=await S.all('books');const bySize=new Map();for(const b of books){const z=b.origSize||b.size;if(z){const a=bySize.get(z)||[];a.push(b);bySize.set(z,a)}}
   let n=0;
   for(const it of items){
     let f;try{f=await it.get()}catch(e){continue}
     const cand=bySize.get(f.size);if(!cand)continue;
     let b=cand.length===1?cand[0]:null;
     if(!b){try{const p=await parseEpub(await f.arrayBuffer());b=cand.find(x=>keyOf(x)===bookKey(p.title,p.author,f.size)||x.title===p.title)||null}catch(e){}}
-    if(b&&(!b.src||b.src.path!==it.name)){b.src={dir:it.dir,name:it.fname,path:it.name};await S.put('books',b);n++}
+    const pth=(dir.name?dir.name+'/':'')+it.name;if(b&&(!b.src||b.src.path!==pth)){b.src={dir:it.dir,name:it.fname,path:pth};await S.put('books',b);n++}
   }
   toast(n?`${n} ${n===1?'libro vinculado':'libros vinculados'} con su archivo`:`No encontré en esa carpeta archivos de tus libros (${items.length} EPUB revisados)`);
   renderLib();return n;
@@ -1010,6 +1056,38 @@ async function makeThumb(blob){
     x.fillStyle='#fff';x.fillRect(0,0,w,c.height);x.drawImage(im,0,0,w,h);URL.revokeObjectURL(u);return c.toDataURL('image/jpeg',.72)}
   catch(e){return null}
 }
+/* ---------- ahorro de espacio: versión más liviana del EPUB ---------- */
+// - imágenes: se reducen a 1600 px como máximo y se recomprimen (JPEG 75 %)
+// - fuentes incrustadas: se quitan (la app usa sus propias fuentes)
+// - todo se vuelve a comprimir al máximo
+// Se usa solo si el resultado se abre bien y pesa al menos un 5 % menos.
+async function shrinkImage(data,name){
+  try{const png=/\.png$/i.test(name);const bmp=await createImageBitmap(new Blob([data]));
+    const MAX=1600;const sc=Math.min(1,MAX/Math.max(bmp.width,bmp.height));
+    if(png&&sc===1){bmp.close?.();return null}
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(bmp.width*sc));c.height=Math.max(1,Math.round(bmp.height*sc));
+    const x=c.getContext('2d');if(!png){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(bmp,0,0,c.width,c.height);bmp.close?.();
+    const blob=await new Promise(r=>c.toBlob(r,png?'image/png':'image/jpeg',.75));return blob?new Uint8Array(await blob.arrayBuffer()):null;
+  }catch(e){return null}
+}
+// compresión SIN PÉRDIDA: no toca imágenes, portada, fuentes ni texto.
+// Solo quita archivos basura que algunos programas dejan dentro del EPUB y vuelve a comprimir al máximo.
+async function optimizeEpub(buf){
+  try{
+    const zip=await JSZip.loadAsync(buf);const out=new JSZip();const names=Object.keys(zip.files);
+    const JUNK=/(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$|iTunesMetadata(-backup)?\.plist$|iTunesArtwork$)|META-INF\/calibre_bookmarks\.txt$/i;
+    out.file('mimetype','application/epub+zip',{compression:'STORE'});
+    for(const n of names){const f=zip.files[n];if(f.dir||n==='mimetype'||JUNK.test(n))continue;
+      const data=await f.async('uint8array');
+      const pre=/\.(jpe?g|png|gif|webp|mp3|mp4|m4a|woff2?)$/i.test(n);
+      out.file(n,data,pre?{compression:'STORE',date:f.date}:{compression:'DEFLATE',compressionOptions:{level:9},date:f.date});
+    }
+    const nb=await out.generateAsync({type:'arraybuffer',mimeType:'application/epub+zip'});
+    if(nb.byteLength>buf.byteLength*.98)return null;
+    const a=await parseEpub(buf),b=await parseEpub(nb);if(b.spine.length!==a.spine.length||b.title!==a.title)return null;
+    return nb;
+  }catch(e){logErr('optimizar',e);return null}
+}
 async function addBuf(buf,fl,keys){
   const p=await parseEpub(buf);const size=buf.byteLength;const k=bookKey(p.title,p.author,size);
   if(keys){if(keys.has(k))return {dup:true,k,inDrive:keys.get(k)};keys.set(k,false)}
@@ -1017,13 +1095,17 @@ async function addBuf(buf,fl,keys){
   const id=rid||uid();let thumb=null;
   if(p.coverPath){const f=p.rd(p.coverPath);if(f)thumb=await makeThumb(new Blob([await f.async('uint8array')],{type:mimeOf(p.coverPath)}))}
   const old=rid?await S.get('books',rid):null;if(old?.driveId)trashLater(old.driveId);
-  const m=old?{...old,thumb:thumb||old.thumb,size,local:true,driveId:null,broken:false,upErr:null,mtime:Date.now()}:{id,title:p.title,author:p.author,cover:null,thumb,added:Date.now(),opened:0,progress:null,folders:fl||[],size,local:true,mtime:Date.now(),origKey:k};
-  await S.put('files',buf,id);await S.put('books',m);syncSoon(3000);return {id,k};
+  let saved=0;
+  if(set.opt!=='off'){const nb=await optimizeEpub(buf);if(nb){saved=size-nb.byteLength;buf=nb}}
+  const fsize=buf.byteLength;
+  const m=old?{...old,thumb:thumb||old.thumb,size:fsize,origSize:size,optimized:set.opt!=='off'?'lossless':false,local:true,driveId:null,broken:false,upErr:null,mtime:Date.now()}:{id,title:p.title,author:p.author,cover:null,thumb,added:Date.now(),opened:0,progress:null,folders:fl||[],size:fsize,origSize:size,optimized:set.opt!=='off'?'lossless':false,local:true,mtime:Date.now(),origKey:k};
+  await S.put('files',buf,id);await S.put('books',m);syncSoon(3000);if(imp&&saved>0)imp.saved=(imp.saved||0)+saved;return {id,k};
 }
 let imp=null,wakeLock=null;
+const fmtMB=n=>n>=1073741824?(n/1073741824).toFixed(2).replace('.',',')+' GB':(n/1048576).toFixed(1).replace('.',',')+' MB';
 function showImp(){const e=$('#imp');if(!imp){e.hidden=true;return}e.hidden=false;
   const pc=imp.n?Math.round(imp.i/imp.n*100):0;
-  e.innerHTML=`<div class="r"><b>${imp.check?(imp.done?(imp.title?imp.title+': terminado':'Revisión de Drive terminada'):`Comprobando ${imp.i} de ${imp.n}`):imp.done?'Importación terminada':`Importando ${imp.i} de ${imp.n}`}</b>${imp.done?'<button data-impok>Cerrar</button>':imp.wait?'<button class="btn" data-impgo>Toca para continuar</button>':'<button data-impstop>Detener</button>'}</div><p>${esc(imp.msg||'')}</p><div class="bar"><i style="width:${pc}%"></i></div>${imp.check?'':`<p>${imp.ok} ${imp.ok===1?'añadido':'añadidos'}`}${imp.check?'<p style="display:none">':''}${imp.dup?` · ${imp.dup} ya estaban (no se duplicaron)`:''}${imp.bad?` · ${imp.bad} con error`:''}${imp.skip?` · ${imp.skip} no eran EPUB (ignorados)`:''}${imp.up?` · ${imp.up} ${imp.up===1?'subido':'subidos'} a Drive`:''}${imp.del?` · ${imp.del} borrados del teléfono`:''}${imp.delErr?` · ${imp.delErr} no se pudieron borrar`:''}</p>${imp.done&&imp.bads?.length?`<details><summary>Ver los ${imp.bads.length} con error</summary><ul>${imp.bads.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}${imp.done&&imp.dups.length?`<details><summary>Ver los ${imp.dups.length} que ya estaban</summary><ul>${imp.dups.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}`}
+  e.innerHTML=`<div class="r"><b>${imp.check?(imp.done?(imp.title?imp.title+': terminado':'Revisión de Drive terminada'):`Comprobando ${imp.i} de ${imp.n}`):imp.done?'Importación terminada':`Importando ${imp.i} de ${imp.n}`}</b>${imp.done?'<button data-impok>Cerrar</button>':imp.wait?'<button class="btn" data-impgo>Toca para continuar</button>':'<button data-impstop>Detener</button>'}</div><p>${esc(imp.msg||'')}</p><div class="bar"><i style="width:${pc}%"></i></div>${imp.check?'':`<p>${imp.ok} ${imp.ok===1?'añadido':'añadidos'}`}${imp.check?'<p style="display:none">':''}${imp.dup?` · ${imp.dup} ya estaban (no se duplicaron)`:''}${imp.bad?` · ${imp.bad} con error`:''}${imp.skip?` · ${imp.skip} no eran EPUB (ignorados)`:''}${imp.up?` · ${imp.up} ${imp.up===1?'subido':'subidos'} a Drive`:''}${imp.saved?` · ${fmtMB(imp.saved)} ahorrados`:''}${imp.del?` · ${imp.del} borrados del teléfono`:''}${imp.delErr?` · ${imp.delErr} no se pudieron borrar`:''}</p>${imp.done&&imp.bads?.length?`<details><summary>Ver los ${imp.bads.length} con error</summary><ul>${imp.bads.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}${imp.done&&imp.dups.length?`<details><summary>Ver los ${imp.dups.length} que ya estaban</summary><ul>${imp.dups.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}`}
 async function addFiles(files,delOrig){
   if(imp&&!imp.done){toast('Ya hay una importación en curso');return}
   const batch=files.length>5;const toDrive=driveOn();delOrig=!!delOrig&&toDrive;
@@ -1075,7 +1157,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.16-e';
+const APP_V='2026.12.16-i';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
@@ -1089,7 +1171,7 @@ async function pickDir(){
   let dir;
   try{dir=await window.showDirectoryPicker({id:'libros',mode:del?'readwrite':'read'})}
   catch(e){if(e.name!=='AbortError')toast(e.name==='SecurityError'?'Android no permite usar esa carpeta. Mueve los libros a una subcarpeta, por ejemplo «Libros».':'No se pudo abrir la carpeta');return}
-  closeSheet();toast('Buscando libros en la carpeta…');
+  rememberDir(dir);closeSheet();toast('Buscando libros en la carpeta…');
   let items=[];try{items=await collectEpubs(dir,'')}catch(e){console.error(e);toast('No se pudo leer la carpeta');return}
   if(!items.length){toast('No hay archivos .epub en esa carpeta');return}
   addFiles(items,del);
@@ -1103,10 +1185,33 @@ const pick=()=>{if(inFrame)$('#file').click();else sheetAdd()};
 $('#addBtn').onclick=pick;
 $('#retryUp').onclick=async()=>{toast('Subiendo a Drive…');try{await getToken(true)}catch(e){}await sync(false);while(syncing)await new Promise(r=>setTimeout(r,300));
   const left=(await S.all('books')).filter(b=>!b.driveId);toast(left.length?`Quedan ${left.length} sin subir. Toca ⋯ en uno para ver el motivo.`:'Todos los libros están en Drive');renderLib()};
-$('#unloadAll').onclick=async()=>{const all=await S.all('books');const nApp=all.filter(b=>isLocal(b)&&b.driveId).length,nOrig=all.filter(b=>b.src&&b.driveId).length;
-  openSheet('unload',head('Liberar espacio')+`<p style="margin:6px 0 10px">${nApp?`Se quitarán del teléfono ${nApp.toLocaleString('es')} copias que guarda la app. `:''}Los libros siguen en tu biblioteca y en Drive.</p>
-  ${nOrig?`<label style="display:flex;gap:12px;align-items:flex-start;padding:8px 0;cursor:pointer"><input type="checkbox" id="unOrig" checked style="width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--acc)"><span style="font-size:15px">También borrar los ${nOrig.toLocaleString('es')} archivos originales del teléfono<br><span class="small">Solo los que añadiste con «Elegir una carpeta» y ya están en Drive.</span></span></label>`:''}
+$('#unloadAll').onclick=async()=>{const all=await S.all('books');
+  const ready=all.filter(b=>b.driveId&&!b.broken&&(isLocal(b)||b.src||canDir())&&!(B&&B.id===b.id)),notYet=all.filter(b=>(isLocal(b)||b.src)&&(!b.driveId||b.broken)).length;
+  openSheet('unload',head('Liberar espacio')+`<p style="margin:6px 0 10px">Se revisarán <b>${ready.length.toLocaleString('es')} libros</b>: si su copia en Drive está completa, se quita la copia de la app${canDir()?' y se borra el archivo original del teléfono':''}. Siguen en tu biblioteca y en Drive.</p>
+  ${notYet?`<p class="small" style="margin:0 0 8px">${notYet} ${notYet===1?'libro aún no está':'libros aún no están'} en Drive y se quedan en el teléfono.</p>`:''}
+  ${canDir()?`<label style="display:flex;gap:12px;align-items:flex-start;padding:8px 0;cursor:pointer"><input type="checkbox" id="unOrig" checked style="width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--acc)"><span style="font-size:15px">También borrar los archivos originales<br><span class="small">Los busca en las carpetas que ya autorizaste (como «libros»).</span></span></label>`:''}
   <div class="acts2" style="margin-top:12px"><button class="btn" data-unloadok>Liberar espacio</button><button class="btn alt" data-x>Cancelar</button></div>`)};
+async function freeMany(orig){
+  // pasos que necesitan el toque del usuario, primero
+  if(orig)for(const dd of await getDirs())await dirPerm(dd);
+  if(!await getToken(false)){try{await getToken(true)}catch(e){toast('Reconecta Google Drive (la nube) para comprobar las copias');logErr('liberar espacio','Sin sesión de Google: '+(e.message||e));return}}
+  if(imp&&!imp.done){toast('Espera a que termine la tarea en curso');return}
+  imp={n:1,i:0,ok:0,dup:0,bad:0,up:0,del:0,delErr:0,dups:[],msg:'Preparando…',check:true,title:'Liberando espacio'};showImp();
+  try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}
+  if(orig&&canDir()){imp.msg='Buscando los archivos originales en tus carpetas…';showImp();try{await autoLink(await S.all('books'))}catch(e){logErr('liberar espacio','Buscar originales: '+(e.message||e))}}
+  const list=(await S.all('books')).filter(b=>b.driveId&&!b.broken&&(isLocal(b)||(orig&&b.src))&&!(B&&B.id===b.id));
+  imp.n=list.length;let k=0,o=0,f=0,freed=0;const why={};
+  const note=(b,r)=>{f++;why[r]=(why[r]||0)+1;logErr('liberar espacio',`«${b.title}»: ${r}`)};
+  for(const b of list){
+    if(imp.stop)break;imp.i++;imp.msg='';showImp();
+    let ok=false;try{ok=await verifyRemote(b)}catch(e){if(e.auth){imp.wait=true;imp.msg='Google pide volver a conectar para seguir.';showImp();await new Promise(r=>imp.resume=r);imp.wait=false;try{ok=await verifyRemote(b)}catch(e2){}}}
+    if(!ok){note(b,'la copia en Drive no está completa o no se pudo comprobar');continue}
+    if(isLocal(b)){await S.del('files',b.id).catch(()=>{});b.local=false;await S.put('books',b);k++;freed+=b.size||0}
+    if(orig&&b.src){const z=b.origSize||0;const r=await delOriginal(b,false);if(r==='ok'){o++;freed+=z}else note(b,DELMSG[r])}
+  }
+  imp.done=true;imp.msg=`Listo: se liberaron ${fmtMB(freed)}.`+(f?` ${f} ${f===1?'libro no se pudo':'libros no se pudieron'} liberar; el motivo quedó en el registro de errores.`:'');showImp();
+  try{await wakeLock?.release()}catch(e){}wakeLock=null;renderLib();
+}
 $('#libSBtn').onclick=()=>{$('#lsForm').hidden=false;$('#libQ').focus()};
 $('#libQ').addEventListener('input',e=>{libQ=e.target.value;renderLib()});
 $('#lsForm').onsubmit=e=>{e.preventDefault();$('#libQ').blur()};
@@ -1339,35 +1444,44 @@ async function listFolder(parent){
   return out;
 }
 const trashLater=id=>{if(!id)return;const tr=lsGet('lector-papelera',[]);if(!tr.includes(id))tr.push(id);lsSet('lector-papelera',JSON.stringify(tr))};
-async function cleanDrive(){
+let dupPlan=null;
+async function scanDups(){
   try{await getToken(true)}catch(e){toast('Conecta Google Drive primero');return}
-  imp={n:1,i:0,ok:0,dup:0,bad:0,up:0,del:0,delErr:0,dups:[],msg:'Leyendo la carpeta de libros en Drive…',check:true,title:'Limpiando Drive'};showImp();
+  openSheet('dups',head('Buscar repetidos')+'<div class="scard"><span class="ic busy">'+SYNC_SVG+'</span><div><b>Revisando tu Drive…</b><span>Esto tarda unos segundos</span></div></div>');
   try{
-    const ids=await ensureIds();const files=await listFolder(ids.books);
-    const books=await S.all('books');const byId=new Map(files.map(f=>[f.id,f]));
-    const used=new Set();let relinked=0,trashed=0,added=0;
-    const nameOf=b=>safeName(b.title)+'.epub';
-    // 1) libros cuya copia en Drive falta o está incompleta: buscar otra copia buena con el mismo nombre
-    for(const b of books){
-      const f=b.driveId&&byId.get(b.driveId);
-      if(f&&(!b.size||+f.size===b.size)){used.add(f.id);continue}
-      const good=files.find(x=>!used.has(x.id)&&x.name===nameOf(b)&&b.size&&+x.size===b.size);
-      if(good){b.driveId=good.id;b.broken=false;b.upErr=null;b.mtime=Date.now();await S.put('books',b);used.add(good.id);relinked++}
-    }
-    // 2) archivos que no usa ningún libro: repetidos o incompletos a la papelera; los únicos y sanos se añaden a la biblioteca
-    imp.n=files.length;
-    for(const f of files){
-      imp.i++;if(imp.i%25===0){imp.msg=`Revisando ${imp.i} de ${files.length}…`;showImp()}
-      if(used.has(f.id))continue;
+    const ids=await ensureIds();const files=await listFolder(ids.books);const books=await S.all('books');
+    const byId=new Map(files.map(f=>[f.id,f]));const used=new Set();const relink=[];const nameOf=b=>safeName(b.title)+'.epub';
+    for(const b of books){const f=b.driveId&&byId.get(b.driveId);if(f&&(!b.size||+f.size===b.size)){used.add(f.id);continue}
+      const good=files.find(x=>!used.has(x.id)&&x.name===nameOf(b)&&b.size&&+x.size===b.size);if(good){relink.push([b.id,good.id]);used.add(good.id)}}
+    const trash=[],orphans=[];
+    for(const f of files){if(used.has(f.id))continue;
       const twin=files.find(x=>x.id!==f.id&&x.name===f.name&&x.size===f.size&&(used.has(x.id)||x.id<f.id));
       const book=books.find(b=>nameOf(b)===f.name);
       const shell=(+f.size||0)<1000||(book&&book.size&&+f.size!==book.size&&files.some(x=>x.name===f.name&&+x.size===book.size));
-      if(twin||shell){try{await api(`files/${f.id}?fields=id`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})});trashed++}catch(e){if(e.auth)throw e}continue}
-      if(!book){const nb={id:uid(),title:f.name.replace(/\.epub$/i,''),author:'',cover:null,thumb:null,added:Date.now(),opened:0,progress:null,folders:[],size:+f.size||0,local:false,driveId:f.id,mtime:Date.now()};await S.put('books',nb);used.add(f.id);added++}
-    }
-    imp.done=true;imp.msg=`Listo: ${trashed} ${trashed===1?'archivo repetido o incompleto enviado':'archivos repetidos o incompletos enviados'} a la papelera de Drive${relinked?` · ${relinked} ${relinked===1?'libro reconectado':'libros reconectados'} con su copia buena`:''}${added?` · ${added} ${added===1?'libro que estaba solo en Drive añadido':'libros que estaban solo en Drive añadidos'} a tu biblioteca`:''}.`;
-  }catch(e){imp.done=true;imp.msg=e.auth?'Google pide reconectar. Toca la nube y vuelve a intentarlo.':'No se pudo terminar: '+(e.message||e)}
-  showImp();renderLib();syncSoon(1500);
+      if(twin||shell)trash.push(f);else if(!book)orphans.push(f);}
+    const g=new Map();for(const b of books){const k=norm((b.title||'').trim())+'|'+norm((b.author||'').trim());if(!g.has(k))g.set(k,[]);g.get(k).push(b)}
+    const libDups=[...g.values()].filter(x=>x.length>1);
+    dupPlan={trash,relink,orphans,libDups,total:files.length};showDups();
+  }catch(e){openSheet('dups',head('Buscar repetidos')+`<p>${e.auth?'Google pide reconectar. Toca la nube y vuelve a intentarlo.':'No se pudo revisar: '+esc(e.message||e)}</p>`);logErr('repetidos',e)}
+}
+function showDups(){
+  const P=dupPlan;const mb=P.trash.reduce((a,f)=>a+(+f.size||0),0);const clean=!P.trash.length&&!P.relink.length&&!P.orphans.length&&!P.libDups.length;
+  openSheet('dups',head('Buscar repetidos')+(clean?`<div class="scard"><span class="ic ok">${IC.check}</span><div><b>No hay repetidos</b><span>Revisé ${P.total.toLocaleString('es')} archivos en tu Drive</span></div></div>`:
+  `<p class="small" style="margin:4px 0 8px">Revisé ${P.total.toLocaleString('es')} archivos en tu Drive.</p>
+  ${P.trash.length?`<div class="scard"><span class="ic warn">${IC.broom}</span><div><b>${P.trash.length} ${P.trash.length===1?'archivo repetido o vacío':'archivos repetidos o vacíos'}</b><span>Ocupan ${fmtMB(mb)}. Tus libros tienen otra copia buena.</span></div></div>`:''}
+  ${P.relink.length?`<p style="margin:6px 0">${P.relink.length} ${P.relink.length===1?'libro apuntaba':'libros apuntaban'} a una copia mala; se reconectarán con la buena.</p>`:''}
+  ${P.orphans.length?`<p style="margin:6px 0">${P.orphans.length} ${P.orphans.length===1?'libro está':'libros están'} en Drive pero no en tu biblioteca; se añadirán.</p>`:''}
+  ${P.trash.length||P.relink.length||P.orphans.length?`<button class="btn full" data-dupgo>${P.trash.length?'Enviar repetidos a la papelera de Drive':'Arreglar'}</button><p class="small">La papelera de Drive los guarda 30 días por si necesitas recuperarlos.</p>`:''}
+  ${P.libDups.length?`<p class="sec">El mismo libro más de una vez en tu biblioteca</p><p class="small" style="margin:0 0 4px">Pueden ser ediciones distintas. Revísalos y elimina el que sobre.</p>${P.libDups.map(gr=>gr.map(b=>`<button class="mrow" data-more2="${esc(b.id)}"><span class="tx"><b>${esc(b.title)}</b><small>${esc(b.author||'Autor desconocido')} · ${fmtMB(b.size||0)}${b.progress?` · ${Math.round((b.progress.pct||0)*100)} % leído`:''}</small></span>${IC.chev}</button>`).join('')).join('<div style="height:10px"></div>')}`:''}`));
+}
+async function applyDups(){
+  const P=dupPlan;if(!P)return;let t=0;
+  try{
+    for(const [bid,fid] of P.relink){const b=await S.get('books',bid);if(b){b.driveId=fid;b.broken=false;b.upErr=null;b.mtime=Date.now();await S.put('books',b)}}
+    for(const f of P.trash){try{await api(`files/${f.id}?fields=id`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({trashed:true})});t++}catch(e){if(e.auth)throw e;logErr('repetidos',`No se pudo mover «${f.name}» a la papelera: ${e.message}`)}}
+    for(const f of P.orphans){await S.put('books',{id:uid(),title:f.name.replace(/\.epub$/i,''),author:'',cover:null,thumb:null,added:Date.now(),opened:0,progress:null,folders:[],size:+f.size||0,local:false,driveId:f.id,mtime:Date.now()})}
+    toast(`Listo${t?`: ${t} ${t===1?'repetido enviado':'repetidos enviados'} a la papelera`:''}`);dupPlan.trash=[];dupPlan.relink=[];dupPlan.orphans=[];showDups();renderLib();syncSoon(1500);
+  }catch(e){toast(e.auth?'Google pide reconectar':'No se pudo terminar');logErr('repetidos',e)}
 }
 async function uploadBook(id){
   const b=await S.get('books',id);if(!b||b.driveId)return;const buf=await S.get('files',id);if(!buf)throw new Error('El archivo ya no está guardado en la app. Vuelve a añadir el libro.');
@@ -1391,7 +1505,7 @@ async function fetchBook(m){
 let probCount=0;
 let syncing=false,syncAgain=false,syncT=0,needAuth=false,syncErr='',lastUp='';
 function syncSoon(ms=8000){if(!driveOn())return;clearTimeout(syncT);syncT=setTimeout(()=>sync(false),ms)}
-const pickSync=b=>({title:b.title,author:b.author||'',added:b.added||0,opened:b.opened||0,progress:b.progress||null,folders:b.folders||[],mtime:b.mtime||0,driveId:b.driveId||null,size:b.size||0,...(b.origKey?{origKey:b.origKey}:{})});
+const pickSync=b=>({title:b.title,author:b.author||'',added:b.added||0,opened:b.opened||0,progress:b.progress||null,folders:b.folders||[],mtime:b.mtime||0,driveId:b.driveId||null,size:b.size||0,...(b.origKey?{origKey:b.origKey}:{}),...(b.origSize?{origSize:b.origSize}:{}),...(b.optimized?{optimized:b.optimized}:{})});
 async function sync(interactive){
   if(!driveOn())return;
   if(syncing){syncAgain=true;return}
@@ -1467,6 +1581,60 @@ async function doSync(){
   }
   if(changed&&!B)renderLib();
 }
+const lossy=b=>b.optimized===true&&b.origSize&&b.size!==b.origSize;
+async function restoreOriginals(){
+  for(const d of await getDirs())await dirPerm(d);
+  try{await getToken(true)}catch(e){toast('Conecta Google Drive primero');return}
+  const list=(await S.all('books')).filter(lossy);if(!list.length){toast('No hay libros para restaurar');return}
+  imp={n:list.length,i:0,ok:0,dup:0,bad:0,up:0,del:0,delErr:0,dups:[],msg:'Buscando los archivos originales…',check:true,title:'Restaurando calidad original'};showImp();
+  try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}
+  const tmp=list.map(b=>({...b,src:null,size:b.origSize}));await autoLinkInto(tmp);
+  let ok=0,miss=0;
+  for(const t of tmp){
+    if(imp.stop)break;imp.i++;imp.msg='';showImp();
+    const b=await S.get('books',t.id);if(!b)continue;
+    if(!t.src){miss++;logErr('restaurar',`«${b.title}»: no encontré su archivo original en el teléfono`);continue}
+    try{const f=await t.src.dir.getFileHandle(t.src.name).then(h=>h.getFile());const buf=await f.arrayBuffer();
+      await putContent(b.driveId,new Blob([buf],{type:'application/epub+zip'}),'application/epub+zip');
+      b.size=buf.byteLength;if(!await verifyRemote(b)){logErr('restaurar',`«${b.title}»: Drive no guardó bien el original`);miss++;continue}
+      if(await S.get('files',b.id).catch(()=>null))await S.put('files',buf,b.id);
+      b.optimized=false;b.src=t.src;b.mtime=Date.now();await S.put('books',b);ok++;
+    }catch(e){if(e.auth){imp.wait=true;imp.msg='Google pide volver a conectar.';showImp();await new Promise(r=>imp.resume=r);imp.wait=false}else{miss++;logErr('restaurar',`«${b.title}»: ${e.message||e}`)}}
+  }
+  imp.done=true;imp.msg=`Listo: ${ok} ${ok===1?'libro restaurado':'libros restaurados'} con su calidad original${miss?` · ${miss} sin su archivo original en el teléfono (quedan como están)`:''}.`;showImp();
+  try{await wakeLock?.release()}catch(e){}wakeLock=null;renderLib();syncSoon(1500);
+}
+async function autoLinkInto(arr){
+  const bySize=new Map();for(const b of arr){if(!bySize.has(b.size))bySize.set(b.size,[]);bySize.get(b.size).push(b)}
+  for(const d of await getDirs()){if(!await dirPerm(d))continue;let items=[];try{items=await collectEpubs(d,'')}catch(e){continue}
+    for(const it of items){let f;try{f=await it.get()}catch(e){continue}const c=bySize.get(f.size);if(!c||!c.length)continue;const b=c.shift();b.src={dir:it.dir,name:it.fname,path:(d.name?d.name+'/':'')+it.name}}}
+}
+async function optimizeExisting(){
+  try{await getToken(true)}catch(e){toast('Conecta Google Drive primero');return}
+  const all=(await S.all('books')).filter(b=>b.driveId&&!b.broken&&!b.optimized&&!lossy(b));
+  if(!all.length){toast('Todos tus libros ya están optimizados');return}
+  imp={n:all.length,i:0,ok:0,dup:0,bad:0,up:0,del:0,delErr:0,dups:[],msg:'Preparando…',check:true,title:'Optimizando'};showImp();
+  try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}
+  let saved=0,done=0,fail=0;
+  for(const b0 of all){
+    if(imp.stop)break;imp.i++;imp.msg=`${b0.title}`;showImp();
+    const b=await S.get('books',b0.id);if(!b)continue;
+    try{
+      let buf=await S.get('files',b.id).catch(()=>null);const hadLocal=!!buf;
+      if(!buf)buf=await download(b.driveId);
+      if(buf.byteLength!==b.size&&!hadLocal){fail++;logErr('optimizar',`«${b.title}»: la copia en Drive no coincide; se dejó igual`);continue}
+      const nb=await optimizeEpub(buf);
+      if(!nb){b.optimized='lossless';await S.put('books',b);continue}
+      await putContent(b.driveId,new Blob([nb],{type:'application/epub+zip'}),'application/epub+zip');
+      const before=b.size;b.origSize=b.origSize||before;b.size=nb.byteLength;
+      if(!await verifyRemote(b)){await putContent(b.driveId,new Blob([buf],{type:'application/epub+zip'}),'application/epub+zip');b.size=before;fail++;logErr('optimizar',`«${b.title}»: Drive no guardó bien la versión liviana; se restauró la original`);await S.put('books',b);continue}
+      if(hadLocal)await S.put('files',nb,b.id);
+      b.optimized='lossless';b.mtime=Date.now();await S.put('books',b);saved+=before-nb.byteLength;done++;imp.saved=saved;
+    }catch(e){if(e.auth){imp.wait=true;imp.msg='Google pide volver a conectar para seguir.';showImp();await new Promise(r=>imp.resume=r);imp.wait=false;continue}fail++;logErr('optimizar',`«${b0.title}»: ${e.message||e}`)}
+  }
+  imp.done=true;imp.msg=`Listo: ${done} ${done===1?'libro optimizado':'libros optimizados'} · ${fmtMB(saved)} menos en Drive${fail?` · ${fail} sin cambios por error (ver registro)`:''}.`;showImp();
+  try{await wakeLock?.release()}catch(e){}wakeLock=null;renderLib();syncSoon(1500);
+}
 async function checkDrive(){
   try{await getToken(true)}catch(e){toast('Conecta Google Drive primero');return}
   const all=(await S.all('books')).filter(b=>b.driveId);let ok=0,fixed=0,lost=0,keep=0,i=0;
@@ -1514,13 +1682,18 @@ async function sheetDrive(){
   else{
     const st=syncing?['busy',SYNC_SVG,'Sincronizando…','Subiendo y guardando tus cambios']:needAuth?['warn',IC.alert,'Necesita reconectar','Google cierra la sesión cada hora por seguridad']:syncErr?['err',IC.alert,'No se pudo sincronizar',esc(syncErr)]:probs?['warn',IC.alert,`${probs===1?'1 libro necesita':`${probs} libros necesitan`} atención`,'El resto está sincronizado · última vez '+ago(last)]:['ok',IC.check,'Todo sincronizado','Última vez '+ago(last)];
     const ne=errList().length;
+    const nLossy=all.filter(lossy).length,toOpt=all.filter(b=>b.driveId&&!b.broken&&!b.optimized).length,orig=all.reduce((a,b)=>a+(b.origSize||b.size||0),0),now=all.reduce((a,b)=>a+(b.size||0),0);
+    const optStat=(toOpt?`${toOpt.toLocaleString('es')} sin optimizar · descarga y vuelve a subir cada uno (usa wifi)`:'Todos optimizados')+(orig>now?` · ahorro total ${fmtMB(orig-now)}`:'');
     body=`<div class="scard"><span class="ic ${st[0]}">${st[1]}</span><div><b>${st[2]}</b><span>${st[3]}</span><span style="display:block">${inD.toLocaleString('es')} de ${all.length.toLocaleString('es')} libros en Drive</span></div></div>
     ${probs&&!syncing&&!needAuth?`<button class="btn alt full" data-f="pending" data-gopend style="margin-bottom:8px">Ver los libros con problemas</button>`:''}
     ${syncing?'':`<button class="btn full" data-dsync>${needAuth?'Reconectar':'Sincronizar ahora'}</button>`}
     <p class="small" style="margin:10px 0 0">Se guardan tus libros, progreso, marcadores, subrayados, palabras y carpetas en la carpeta «Lector EPUB» de tu Drive.</p>
+    <p class="sec">Ahorro de espacio</p>
+    <label class="mrow" style="cursor:pointer">${IC.broom}<span class="tx"><b>Comprimir sin pérdida al subir</b><small>Imágenes, portada, fuentes y texto quedan exactamente igual; solo se aprieta el paquete. Ahorro pequeño.</small></span><input type="checkbox" id="optTgl" ${set.opt!=='off'?'checked':''} style="width:24px;height:24px;accent-color:var(--acc)"></label>
+    ${nLossy?`<button class="mrow" data-drest>${IC.shield}<span class="tx"><b>Restaurar la calidad original (${nLossy})</b><small>Libros que una versión anterior aligeró reduciendo imágenes. Se vuelven a subir desde tu carpeta del teléfono.</small></span>${IC.chev}</button>`:''}
     <p class="sec">Herramientas</p>
     <button class="mrow" data-dcheck>${IC.shield}<span class="tx"><b>Comprobar libros en Drive</b><small>Revisa que cada copia esté completa y repara las que pueda</small></span>${IC.chev}</button>
-    <button class="mrow" data-dclean>${IC.broom}<span class="tx"><b>Limpiar repetidos</b><small>Manda copias repetidas o vacías a la papelera de Drive (30 días para recuperarlas)</small></span>${IC.chev}</button>
+    <button class="mrow" data-dclean>${IC.broom}<span class="tx"><b>Buscar repetidos</b><small>En tu Drive y en tu biblioteca. Te muestra lo que encuentra antes de borrar nada.</small></span>${IC.chev}</button>
     ${canDir()?`<button class="mrow" data-linkall>${IC.phone}<span class="tx"><b>Vincular archivos del teléfono</b><small>Elige la carpeta de tus EPUB para poder borrarlos desde la app</small></span>${IC.chev}</button>`:''}
     <button class="mrow" data-errs>${IC.log}<span class="tx"><b>Registro de errores</b><small>${ne?`${ne} ${ne===1?'error guardado':'errores guardados'}: cópialos y envíalos`:'Sin errores'}</small></span>${IC.chev}</button>
     <button class="mrow red" data-ddiscask>${IC.close}<span class="tx"><b>Desconectar Google Drive</b><small>Tus libros siguen en el teléfono y en Drive</small></span>${IC.chev}</button>`;
@@ -1563,6 +1736,7 @@ let toT;function toast(m,act){const t=$('#toast');t.textContent=m;t.classList.to
   await openDB();await renderLib();
   let last=null;try{last=localStorage.getItem('lector-ultimo')}catch(e){}
   try{navigator.storage?.persist?.()}catch(e){}
+  try{let had=!!navigator.serviceWorker?.controller;navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(!had){had=true;return}toast('Hay una versión nueva de la app',{label:'Actualizar',fn:()=>location.reload()})})}catch(e){}
   updErrLink();
   updDriveBtn();
   if(!inFrame&&DRV.cid)loadGis().catch(()=>{});
