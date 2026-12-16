@@ -1099,6 +1099,18 @@ async function optimizeEpub(buf){
     return nb;
   }catch(e){logErr('optimizar',e);return null}
 }
+// qué es en realidad un archivo que no abre como EPUB
+function sniffKind(buf){
+  const u=new Uint8Array(buf.slice(0,128));const t=new TextDecoder('latin1').decode(u);
+  if(!u.length)return 'el archivo está vacío (0 bytes)';
+  if(t.startsWith('%PDF'))return 'en realidad es un PDF con extensión .epub';
+  if(/^\s*(<!doctype html|<html|<head|<\?xml[^>]*>\s*<html)/i.test(t))return 'es una página web guardada (la descarga falló); vuelve a descargarlo';
+  if(t.slice(60,68)==='BOOKMOBI')return 'es un libro de Kindle (MOBI/AZW) con extensión .epub';
+  if(t.startsWith('Rar!'))return 'es un archivo RAR, no un EPUB';
+  if(u[0]===0x37&&u[1]===0x7a)return 'es un archivo 7z, no un EPUB';
+  if(t.startsWith('PK'))return '';
+  return 'el contenido no corresponde a ningún formato de libro conocido';
+}
 async function addBuf(buf,fl,keys){
   const p=await parseEpub(buf);const size=buf.byteLength;const k=bookKey(p.title,p.author,size);
   if(keys){if(keys.has(k))return {dup:true,k,inDrive:keys.get(k)};keys.set(k,false)}
@@ -1137,7 +1149,7 @@ async function addFiles(files,delOrig){
     let r,file;
     try{file=it.file||await it.get()}catch(e){imp.bad++;logErr('importar',e,it.name);continue}
     const bk=it.name+'|'+file.size;if(badSet.has(bk)){imp.badKnown=(imp.badKnown||0)+1;continue}
-    try{r=await addBuf(await file.arrayBuffer(),fl,keys)}catch(e){const m=/central directory|zip/i.test(e?.message||'')?'No es un EPUB válido (el archivo no es un ZIP o está dañado)':(e?.message||String(e));logErr('importar',m,it.name);imp.bad++;(imp.bads=imp.bads||[]).push(`${it.name}: ${m}`);if(!/Sin conexión|quota/i.test(m)){badSet.add(bk);lsSet('lector-malos',JSON.stringify([...badSet].slice(-300)))}continue}
+    let ab=null;try{ab=await file.arrayBuffer();r=await addBuf(ab,fl,keys)}catch(e){const kind=ab?sniffKind(ab):'';const m=kind?`No es un EPUB: ${kind}`:/central directory|zip/i.test(e?.message||'')?'No es un EPUB válido (el archivo está incompleto o dañado)':(e?.message||String(e));logErr('importar',m,it.name);imp.bad++;(imp.bads=imp.bads||[]).push(`${it.name}: ${m}`);if(!/Sin conexión|quota/i.test(m)){badSet.add(bk);lsSet('lector-malos',JSON.stringify([...badSet].slice(-300)))}continue}
     if(r.dup){imp.dup++;imp.dups.push(it.name);const gone=r.inDrive&&await verifyRemote(await S.get('books',kid.get(r.k)))&&await tryDel(it);if(!gone)await linkSrc(kid.get(r.k),it);if(imp.i%10===0)renderLib();continue}
     kid.set(r.k,r.id);
     imp.ok++;let gone=false;
@@ -1170,7 +1182,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.16-k';
+const APP_V='2026.12.16-l';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
