@@ -32,6 +32,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 <style>
 #lib{max-width:1240px;margin:0 auto;padding:16px 16px 48px}
 .top{display:flex;align-items:center;gap:8px;padding:8px 0 18px}
+#libStats{margin:-12px 0 18px;font-size:14px;color:var(--mute)}#libStats b{color:var(--ink);font-weight:600}
+#imp details{margin-top:6px;font-size:14px}#imp summary{cursor:pointer;color:var(--acc);min-height:32px;display:flex;align-items:center}#imp ul{margin:4px 0 0;padding-left:18px;max-height:200px;overflow:auto;color:var(--mute)}
 .top h1{font-size:clamp(28px,8vw,34px);line-height:1.05;margin:0;flex:1;letter-spacing:-.02em}
 #hero{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:20px;align-items:end;background:var(--card);border-radius:20px;padding:20px;margin-bottom:28px}
 #hero .k{font-size:13px;color:var(--mute);margin:0 0 6px}
@@ -76,7 +78,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 @keyframes spin{to{transform:rotate(360deg)}}
 #imp{background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:20px}
 #imp .r{display:flex;align-items:center;gap:10px;justify-content:space-between}
-#imp b{font-size:15px}#imp p{margin:4px 0 8px;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#imp b{font-size:15px}#imp p{margin:4px 0 8px;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
 #imp .bar{height:5px}
 .cloud{position:absolute;right:5px;bottom:5px;width:24px;height:24px;border-radius:50%;background:rgb(0 0 0/.55);display:grid;place-items:center}
 .cloud svg{width:15px;height:15px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -103,6 +105,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   <button id="addBtn" class="btn"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span class="lbl">Añadir</span></button>
 </div>
 <input type="file" id="file" accept=".epub,application/epub+zip" multiple hidden>
+<p id="libStats" hidden></p>
 <section id="imp" hidden></section>
 <section id="hero" hidden></section>
 <section id="empty" hidden>
@@ -459,6 +462,7 @@ function closeReader(){
   if(!reader.classList.contains('on'))return;
   flush();syncSoon(1500);closeSheet();$('#hlbar').hidden=true;
   reader.classList.remove('on');document.body.style.overflow='';
+  if(document.fullscreenElement){fsAuto=true;document.exitFullscreen?.().catch(()=>{})}fsOff=false;
   if(B)for(const u of B.urls.values())URL.revokeObjectURL(u);
   B=null;meta=null;col.replaceChildren();renderLib();
 }
@@ -637,6 +641,8 @@ sheet.addEventListener('click',async e=>{
     for(const b of await S.all('books').catch(()=>[]))if((b.folders||[]).includes(fid)){b.folders=b.folders.filter(x=>x!==fid);await S.put('books',b).catch(()=>{})}
     curF='all';lsSet('lector-carpeta','all');closeSheet();renderLib();toast('Carpeta eliminada');return}
   if(d.openbook){closeSheet();openBook(d.openbook);return}
+  if('pickfiles' in d){closeSheet();$('#file').click();return}
+  if('pickdir' in d){pickDir();return}
   if(d.dl){const b=await S.get('books',d.dl);closeSheet();if(b&&await fetchBook(b)){toast('Disponible sin conexión');renderLib()}return}
   if(d.unload){const b=await S.get('books',d.unload);if(b?.driveId){await S.del('files',b.id);b.local=false;await S.put('books',b);toast('Quitado del teléfono. Sigue en Drive.');renderLib();sheetBook(b.id)}return}
   if('dsave' in d){const v=cleanCid($('#dcid').value);if(!/\.apps\.googleusercontent\.com$/.test(v)){toast('El ID debe terminar en .apps.googleusercontent.com');return}DRV.cid=v;lsSet('lector-gcid',v);loadGis().catch(()=>{});sheetDrive();return}
@@ -688,6 +694,9 @@ async function renderLib(){
   if(last&&curF==='all'&&!nq){const p=Math.round((last.progress?.pct||0)*100);
     h.innerHTML=`<button class="cover" data-open="${esc(last.id)}" aria-label="Abrir ${esc(last.title)}">${coverHtml(last)}</button><div><p class="k">Continuar leyendo</p><h2>${esc(last.title)}</h2><p class="a">${esc(last.author)}</p><div class="bar"><i style="width:${p}%"></i></div><button class="btn" data-open="${esc(last.id)}">Continuar · ${p} %</button></div>`;h.hidden=false}
   else h.hidden=true;
+  const st=$('#libStats');st.hidden=all.length===0;
+  if(all.length){const n=x=>x.toLocaleString('es');const started=all.filter(b=>(b.progress?.pct||0)>0.01&&(b.progress?.pct||0)<0.98).length,done=all.filter(b=>(b.progress?.pct||0)>=0.98).length,cloud=all.filter(b=>!isLocal(b)).length;
+    st.innerHTML=`<b>${n(all.length)} ${all.length===1?'libro':'libros'}</b>`+(started?` · ${n(started)} leyendo`:'')+(done?` · ${n(done)} ${done===1?'terminado':'terminados'}`:'')+(cloud?` · ${n(all.length-cloud)} en el teléfono`:'')}
   $('#empty').hidden=all.length>0;$('#allH').hidden=all.length===0;
   $('#allT').textContent=nq?`${books.length} ${books.length===1?'resultado':'resultados'}`:curF==='all'?'Todos los libros':folders.find(f=>f.id===curF).name;
   $('#fMore').hidden=curF==='all'||!!nq;$('#fbar').hidden=all.length===0||!!nq;
@@ -745,48 +754,83 @@ async function makeThumb(blob){
 }
 async function addBuf(buf,fl,keys){
   const p=await parseEpub(buf);const size=buf.byteLength;const k=bookKey(p.title,p.author,size);
-  if(keys){if(keys.has(k))return null;keys.add(k)}
+  if(keys){if(keys.has(k))return {dup:true,k,inDrive:keys.get(k)};keys.set(k,false)}
   const id=uid();let thumb=null;
   if(p.coverPath){const f=p.rd(p.coverPath);if(f)thumb=await makeThumb(new Blob([await f.async('uint8array')],{type:mimeOf(p.coverPath)}))}
   const m={id,title:p.title,author:p.author,cover:null,thumb,added:Date.now(),opened:0,progress:null,folders:fl||[],size,local:true,mtime:Date.now()};
-  await S.put('files',buf,id);await S.put('books',m);syncSoon(3000);return id;
+  await S.put('files',buf,id);await S.put('books',m);syncSoon(3000);return {id,k};
 }
 let imp=null,wakeLock=null;
 function showImp(){const e=$('#imp');if(!imp){e.hidden=true;return}e.hidden=false;
   const pc=imp.n?Math.round(imp.i/imp.n*100):0;
-  e.innerHTML=`<div class="r"><b>${imp.done?'Importación terminada':`Importando ${imp.i} de ${imp.n}`}</b>${imp.done?'<button data-impok>Cerrar</button>':imp.wait?'<button class="btn" data-impgo>Toca para continuar</button>':'<button data-impstop>Detener</button>'}</div><p>${esc(imp.msg||'')}</p><div class="bar"><i style="width:${pc}%"></i></div><p>${imp.ok} añadidos${imp.dup?` · ${imp.dup} ya estaban`:''}${imp.bad?` · ${imp.bad} con error`:''}${imp.up?` · ${imp.up} subidos a Drive`:''}</p>`}
-async function addFiles(files){
+  e.innerHTML=`<div class="r"><b>${imp.done?'Importación terminada':`Importando ${imp.i} de ${imp.n}`}</b>${imp.done?'<button data-impok>Cerrar</button>':imp.wait?'<button class="btn" data-impgo>Toca para continuar</button>':'<button data-impstop>Detener</button>'}</div><p>${esc(imp.msg||'')}</p><div class="bar"><i style="width:${pc}%"></i></div><p>${imp.ok} añadidos${imp.dup?` · ${imp.dup} ya estaban (no se duplicaron)`:''}${imp.bad?` · ${imp.bad} con error`:''}${imp.up?` · ${imp.up} subidos a Drive`:''}${imp.del?` · ${imp.del} borrados del teléfono`:''}${imp.delErr?` · ${imp.delErr} no se pudieron borrar`:''}</p>${imp.done&&imp.dups.length?`<details><summary>Ver los ${imp.dups.length} que ya estaban</summary><ul>${imp.dups.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`:''}`}
+async function addFiles(files,delOrig){
   if(imp&&!imp.done){toast('Ya hay una importación en curso');return}
-  const batch=files.length>5;const toDrive=driveOn();
-  imp={n:files.length,i:0,ok:0,dup:0,bad:0,up:0,msg:'Preparando…'};showImp();
+  const batch=files.length>5;const toDrive=driveOn();delOrig=!!delOrig&&toDrive;
+  imp={n:files.length,i:0,ok:0,dup:0,bad:0,up:0,del:0,delErr:0,dups:[],msg:'Preparando…'};showImp();
+  if(toDrive&&await getToken(false)){imp.msg='Revisando tu biblioteca en Drive para no duplicar…';showImp();await sync(false);while(syncing)await new Promise(r=>setTimeout(r,300))}
   try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}
-  const keys=new Set((await S.all('books').catch(()=>[])).map(b=>bookKey(b.title,b.author,b.size)));
+  const keys=new Map((await S.all('books').catch(()=>[])).map(b=>[bookKey(b.title,b.author,b.size),!!b.driveId]));
   const fl=curF!=='all'?[curF]:[];
+  const tryDel=async it=>{if(!delOrig||!it.del)return;try{await it.del();imp.del++}catch(e){console.error(e);imp.delErr++}};
   for(const f of files){
-    if(imp.stop)break;imp.i++;imp.msg=f.name;showImp();
-    if(!/\.epub$/i.test(f.name)&&f.type!=='application/epub+zip'){imp.bad++;continue}
-    let id=null;
-    try{id=await addBuf(await f.arrayBuffer(),fl,keys);if(id)imp.ok++;else imp.dup++}catch(e){console.error(e);imp.bad++;continue}
-    if(id&&toDrive){
+    const it=f instanceof File?{name:f.name,file:f}:f;
+    if(imp.stop)break;imp.i++;imp.msg=it.name;showImp();
+    if(!/\.epub$/i.test(it.name)&&it.file?.type!=='application/epub+zip'){imp.bad++;continue}
+    let r;
+    try{const file=it.file||await it.get();r=await addBuf(await file.arrayBuffer(),fl,keys)}catch(e){console.error(e);imp.bad++;continue}
+    if(r.dup){imp.dup++;imp.dups.push(it.name);if(r.inDrive)await tryDel(it);if(imp.i%10===0)renderLib();continue}
+    imp.ok++;
+    if(toDrive){
       for(let tries=0;tries<2;tries++){
-        try{imp.msg='Subiendo a Drive: '+f.name;showImp();await uploadBook(id);imp.up++;
-          if(batch){await S.del('files',id).catch(()=>{});const b=await S.get('books',id);b.local=false;await S.put('books',b)}
+        try{imp.msg='Subiendo a Drive: '+it.name;showImp();await uploadBook(r.id);imp.up++;keys.set(r.k,true);
+          if(batch||delOrig){await S.del('files',r.id).catch(()=>{});const b=await S.get('books',r.id);b.local=false;await S.put('books',b)}
+          await tryDel(it);
           break}
-        catch(e){if(e.auth){imp.wait=true;imp.msg='Google pide volver a conectar para seguir subiendo.';showImp();await new Promise(r=>imp.resume=r);imp.wait=false}else{console.error(e);break}}
+        catch(e){if(e.auth){imp.wait=true;imp.msg='Google pide volver a conectar para seguir subiendo.';showImp();await new Promise(res=>imp.resume=res);imp.wait=false}else{console.error(e);break}}
       }
     }
     if(imp.i%10===0)renderLib();
   }
-  imp.done=true;imp.msg=imp.stop?'Detenida. Puedes volver a elegir los mismos archivos: los repetidos se saltan.':'Listo.';showImp();
+  imp.done=true;imp.msg=!imp.stop&&!imp.ok&&imp.dup&&!imp.bad&&!imp.del?'Todos esos libros ya estaban en tu biblioteca: no se duplicó ninguno.':imp.stop?'Detenida. Puedes volver a elegir los mismos archivos: los repetidos se saltan.':delOrig?'Listo. Solo se borraron del teléfono los libros que ya están guardados en tu Drive.':'Listo.';showImp();
   try{await wakeLock?.release()}catch(e){}wakeLock=null;
   renderLib();syncSoon(1000);
+}
+async function collectEpubs(dir,path){
+  const out=[];
+  for await(const [name,h] of dir.entries()){
+    if(h.kind==='directory'){if(!name.startsWith('.'))out.push(...await collectEpubs(h,path+name+'/'))}
+    else if(/\.epub$/i.test(name))out.push({name:path+name,get:()=>h.getFile(),del:()=>dir.removeEntry(name)});
+  }
+  return out;
+}
+const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
+const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
+const APP_V='2026.12.15-f';
+function sheetAdd(){
+  const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
+  openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V}</p>
+  <div class="list"><button class="it" data-pickfiles style="flex-direction:column;align-items:flex-start"><b>Elegir archivos</b><span class="small">Selecciona uno o varios .epub.</span></button>
+  ${canDir()?`<button class="it" data-pickdir style="flex-direction:column;align-items:flex-start"><b>Elegir una carpeta</b><span class="small">Añade todos los .epub de la carpeta y sus subcarpetas.</span></button>`:`<div class="it" style="flex-direction:column;align-items:flex-start;opacity:.6"><b>Elegir una carpeta (no disponible)</b><span class="small">Tu navegador no permite elegir carpetas${chromeV()?` (Chrome ${chromeV()})`:''}. Actualiza Chrome desde Play Store; si sigue sin aparecer, tu teléfono no lo admite. Puedes usar «Elegir archivos» y luego borrar los originales con la app Archivos.</span></div>`}</div>
+  <label class="opt" style="display:flex;gap:12px;align-items:flex-start;border:0;cursor:pointer"><input type="checkbox" id="delOrig" ${del?'checked':''} ${on&&canDir()?'':'disabled'} style="width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--acc)"><span style="margin:0;font-size:15px;color:var(--ink)">Borrar del teléfono los archivos originales cuando ya estén guardados en Drive<br><span class="small">${!canDir()?'Necesita «Elegir una carpeta», que tu navegador no admite.':on?'Solo con «Elegir una carpeta». Android te pedirá permiso para modificar esa carpeta. Cada archivo se borra solo después de confirmar que está en tu Drive.':'Conecta Google Drive (la nube de arriba) para usar esta opción.'}</span></span></label>`);
+  $('#delOrig').onchange=e=>lsSet('lector-borrar-orig',JSON.stringify(e.target.checked));
+}
+async function pickDir(){
+  const del=!!$('#delOrig')?.checked&&driveOn();
+  let dir;
+  try{dir=await window.showDirectoryPicker({id:'libros',mode:del?'readwrite':'read'})}
+  catch(e){if(e.name!=='AbortError')toast(e.name==='SecurityError'?'Android no permite usar esa carpeta. Mueve los libros a una subcarpeta, por ejemplo «Libros».':'No se pudo abrir la carpeta');return}
+  closeSheet();toast('Buscando libros en la carpeta…');
+  let items=[];try{items=await collectEpubs(dir,'')}catch(e){console.error(e);toast('No se pudo leer la carpeta');return}
+  if(!items.length){toast('No hay archivos .epub en esa carpeta');return}
+  addFiles(items,del);
 }
 $('#imp').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!imp)return;
   if('impstop' in b.dataset){imp.stop=true;imp.msg='Deteniendo…';showImp()}
   if('impok' in b.dataset){imp=null;showImp()}
   if('impgo' in b.dataset){try{await getToken(true);imp.resume?.()}catch(err){toast('No se pudo conectar con Google')}}
 });
-const pick=()=>$('#file').click();
+const pick=()=>{if(inFrame)$('#file').click();else sheetAdd()};
 $('#addBtn').onclick=pick;
 $('#libSBtn').onclick=()=>{$('#lsForm').hidden=false;$('#libQ').focus()};
 $('#libQ').addEventListener('input',e=>{libQ=e.target.value;renderLib()});
@@ -837,7 +881,7 @@ async function sampleBook(){
     z.file('OEBPS/nav.xhtml',xh('Índice',`<nav epub:type="toc"><ol>${SAMPLE.map((c,i)=>`<li><a href="c${i+1}.xhtml">${c.t}</a>${i===1?`<ol>${sub.map(([a,l])=>`<li><a href="c2.xhtml#${a}">${l}</a></li>`).join('')}</ol>`:''}</li>`).join('')}</ol></nav>`));
     z.file('OEBPS/cover.svg','<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900"><rect width="600" height="900" fill="#0f1b33"/><circle cx="300" cy="300" r="220" fill="#2f6fed" opacity=".25"/><path d="M300 250 L600 150 L600 350 Z" fill="#ffd23f" opacity=".35"/><rect x="262" y="250" width="76" height="330" fill="#f4f4f5"/><rect x="262" y="330" width="76" height="34" fill="#e0533d"/><rect x="262" y="440" width="76" height="34" fill="#e0533d"/><rect x="250" y="210" width="100" height="44" rx="6" fill="#ffd23f"/><path d="M240 210 L300 165 L360 210 Z" fill="#e0533d"/><rect x="0" y="580" width="600" height="320" fill="#13284f"/><text x="60" y="700" font-family="Georgia,serif" font-size="58" fill="#fff">Primeros pasos</text><text x="60" y="770" font-family="Georgia,serif" font-size="58" fill="#fff">y un cuento</text><text x="60" y="840" font-family="Arial,sans-serif" font-size="28" fill="#9fb6e8">Libro de ejemplo</text></svg>');
     z.file('OEBPS/content.opf',`<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">lector-ejemplo</dc:identifier><dc:title>Primeros pasos y un cuento</dc:title><dc:creator>Libro de ejemplo</dc:creator><dc:language>es</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="cover" href="cover.svg" media-type="image/svg+xml" properties="cover-image"/>${SAMPLE.map((c,i)=>`<item id="c${i+1}" href="c${i+1}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${SAMPLE.map((c,i)=>`<itemref idref="c${i+1}"/>`).join('')}</spine></package>`);
-    const id=await addBuf(await z.generateAsync({type:'arraybuffer'}));
+    const id=(await addBuf(await z.generateAsync({type:'arraybuffer'}))).id;
     await renderLib();openBook(id);
   }catch(e){console.error(e);toast('No se pudo crear el libro de ejemplo')}
 }
@@ -1038,10 +1082,10 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 addEventListener('online',()=>syncSoon(2000));
 
 /* ---------- pantalla completa ---------- */
-let fsOff=false,wasFs=false;
+let fsOff=false,wasFs=false,fsAuto=false;
 function enterFs(){const d=document.documentElement;if(document.fullscreenElement||!d.requestFullscreen)return;try{d.requestFullscreen({navigationUI:'hide'}).catch(()=>{})}catch(e){}}
-document.addEventListener('click',()=>{if(set.fs==='on'&&!fsOff)enterFs()},true);
-document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;if(wasFs&&!on)fsOff=true;wasFs=on;if(B)relayoutSoon()});
+document.addEventListener('click',e=>{if(set.fs!=='on'||fsOff)return;if(reader.classList.contains('on')||e.target.closest?.('[data-open],[data-openbook]'))enterFs()},true);
+document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;if(wasFs&&!on&&!fsAuto)fsOff=true;fsAuto=false;wasFs=on;if(B)relayoutSoon()});
 
 /* ---------- aviso ---------- */
 let toT;function toast(m,act){const t=$('#toast');t.textContent=m;t.classList.toggle('act',!!act);if(act){const b=document.createElement('button');b.textContent=act.label;b.onclick=()=>{t.classList.remove('show','act');act.fn()};t.append(b)}t.classList.add('show');clearTimeout(toT);toT=setTimeout(()=>t.classList.remove('show','act'),act?3500:2200)}
