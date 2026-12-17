@@ -12,6 +12,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Lora:ital,wght@0,400;0,600;1,400&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <style>
+:root{--edge:light-dark(rgb(0 0 0/.08),#4a5a78)}
+/* borde fino en la capa que aparece, para que se note en modo oscuro */
+#sheet{border:1px solid var(--edge);border-bottom:0}
+#drawer{border-right:1px solid var(--edge)}
+#hlbar,#toast{border:1px solid var(--edge)}
+#rev{box-shadow:inset 0 0 0 1px var(--edge)}
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#111113);--ink:light-dark(#18181b,#ececef);--mute:light-dark(#6b6b73,#9a9aa3);--line:light-dark(#e7e7ea,#2a2a30);--card:light-dark(#f4f4f5,#1c1c20);--acc:#2f6fed;--ui:Inter,system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -34,7 +40,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .top{display:flex;align-items:center;gap:8px;padding:8px 0 18px}
 #libStats{margin:-12px 0 18px;font-size:14px;color:var(--mute)}#libStats b{color:var(--ink);font-weight:600}
 #imp details{margin-top:6px;font-size:14px}#imp summary{cursor:pointer;color:var(--acc);min-height:32px;display:flex;align-items:center}#imp ul{margin:4px 0 0;padding-left:18px;max-height:200px;overflow:auto;color:var(--mute)}
-.top h1{font-size:clamp(28px,8vw,34px);line-height:1.05;margin:0;flex:1;letter-spacing:-.02em}
+.top h1{font-size:clamp(24px,7vw,34px);line-height:1.05;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.02em}
+.top>button{flex:none}
+@media(max-width:420px){.top{gap:0}.top>button:not(#addBtn){min-width:40px;width:40px;padding:0}.top>#addBtn{margin-left:4px}}
 #hero{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:20px;align-items:end;background:var(--card);border-radius:20px;padding:20px;margin-bottom:28px}
 #hero .k{font-size:13px;color:var(--mute);margin:0 0 6px}
 #hero h2{font:600 26px/1.15 Literata,Georgia,serif;margin:0 0 4px}
@@ -122,6 +130,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 @media(max-width:420px){#addBtn{padding:0 12px}#addBtn .lbl{display:none}#hero{grid-template-columns:minmax(0,110px) minmax(0,1fr);gap:16px;padding:16px}#hero h2{font-size:21px}}
 </style>
 <div class="top">
+  <button id="menuBtn" aria-label="Menú"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <h1>Biblioteca</h1>
   <button id="driveBtn" aria-label="Google Drive" hidden></button>
   <button id="libSBtn" aria-label="Buscar en la biblioteca"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg></button>
@@ -159,6 +168,96 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 <p class="small foot" id="footNote">Los libros, el progreso, los marcadores y los subrayados se guardan en este dispositivo.</p>
 <button id="errLink" hidden style="color:#d92d20;font-size:14px;padding:0;min-height:36px"></button>
 </main>
+<aside id="drawer" hidden aria-label="Menú">
+<style>
+#drawerScrim{position:fixed;inset:0;background:rgb(0 0 0/.4);z-index:40}
+#drawer{position:fixed;top:0;bottom:0;left:0;width:min(300px,84vw);z-index:41;background:var(--bg);color:var(--ink);box-shadow:8px 0 40px rgb(0 0 0/.25);padding:calc(18px + env(safe-area-inset-top)) 10px 18px;display:flex;flex-direction:column;gap:2px;animation:dIn .18s ease-out}
+@keyframes dIn{from{transform:translateX(-30px);opacity:0}}
+#drawer .dh{font:600 22px/1.2 Literata,Georgia,serif;padding:6px 12px 14px}
+#drawer .di{display:flex!important;justify-content:flex-start!important;align-items:center;gap:14px;width:100%;padding:0 12px;min-height:52px;border-radius:12px;font-size:16px;text-align:left}
+#drawer .di.on{background:var(--card);font-weight:600}
+#drawer .di .bd{margin-left:auto;background:var(--acc);color:#fff;border-radius:999px;font-size:12px;font-weight:700;padding:2px 8px}
+#drawer .dsep{height:1px;background:var(--line);margin:8px 12px}
+#drawer .dv{margin-top:auto;padding:0 12px;font-size:12px;color:var(--mute)}
+#drawer .swt{width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;flex:none;transition:background .2s}
+#drawer .swt::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgb(0 0 0/.3);transition:transform .2s}
+#drawer .swt.on{background:#1f9d6b}#drawer .swt.on.wait{background:#d97706}#drawer .swt.on::after{transform:translateX(18px)}
+.stwrap{margin:14px 0 8px}
+.stpill{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:600;line-height:1.3}
+.stpill i{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.stpill.ok{background:rgb(31 157 107/.14);color:#15805a}.stpill.wait{background:rgb(217 119 6/.16);color:#b45309}.stpill.off{background:var(--card);color:var(--mute)}
+#menuBtn{position:relative}#menuBtn .bd{position:absolute;right:6px;top:7px;width:9px;height:9px;border-radius:50%;background:var(--acc);border:2px solid var(--bg)}
+</style>
+<div class="dh">Lector</div>
+<button class="di" data-view="lib"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h4v16H5zM10 4h4v16h-4zM15.5 5l3.8-.9 3 14.6-3.8.9z"/></svg>Biblioteca</button>
+<button class="di" data-view="cards"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>Tarjetas<span class="bd" id="dueBadge" hidden></span></button>
+<button class="di" data-study><svg class="i" viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-4.5"/></svg><span style="flex:1">Modo estudio</span><span class="swt" id="studySw"></span></button>
+<div class="dsep"></div>
+<button class="di" data-dopen="ai"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></svg>IA para tarjetas</button>
+<button class="di" data-dopen="drive"><svg class="i" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.6 4.2 4.2 0 0 0 7 18z"/></svg>Google Drive</button>
+<button class="di" data-dopen="errs"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h4"/></svg>Registro de errores</button>
+<div class="dv" id="drawerV"></div>
+</aside>
+<div id="drawerScrim" hidden></div>
+
+<main id="cardsView" hidden>
+<style>
+#cardsView{max-width:1240px;margin:0 auto;padding:16px 16px 48px}
+.cstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.cstats div{background:var(--card);border-radius:16px;padding:14px 10px;text-align:center}
+.cstats b{display:block;font:700 28px/1.1 var(--ui)}.cstats span{font-size:13px;color:var(--mute)}
+.cstats .new b{color:#2f6fed}.cstats .lrn b{color:#e0533d}.cstats .rev b{color:#1f9d6b}
+#cardsEmpty{background:var(--card);border-radius:20px;padding:22px 18px;text-align:center}
+#cardsEmpty h2{font:600 22px/1.2 Literata,Georgia,serif;margin:4px 0 8px}#cardsEmpty p{color:var(--mute);margin:0 auto 6px;max-width:42ch}
+.wlist .mrow .tx b{font-size:17px}
+</style>
+<div class="top">
+  <button id="menuBtn2" aria-label="Menú"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <h1>Tarjetas</h1>
+  <button id="cardSet" aria-label="Ajustes de tarjetas"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</div>
+<div id="cardsBody"></div>
+</main>
+
+<section id="rev" hidden aria-label="Repaso">
+<style>
+#rev{position:fixed;inset:0;z-index:12;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:auto}
+#rev .rtop{display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 6px 0}
+#rev .rprog{flex:1;height:5px;background:var(--line);border-radius:3px;overflow:hidden}#rev .rprog i{display:block;height:100%;background:var(--acc);transition:width .3s}
+#rev .rcount{font-size:13px;color:var(--mute);min-width:52px;text-align:right;padding-right:8px}
+#rev .rbody{flex:1;max-width:680px;width:100%;margin:0 auto;padding:10px 18px 24px;display:flex;flex-direction:column;gap:12px}
+.rctx{text-align:center;font-style:italic;color:var(--mute);font-size:15px}
+.rphase{text-align:center;font-weight:600;font-size:16px}
+.rplay{display:flex;gap:10px;justify-content:center}
+.rplay button{background:var(--card);padding:0 18px;font-weight:600;font-size:15px;min-height:52px;border-radius:999px}
+.rplay button.big{background:var(--acc);color:#fff;min-width:64px}
+.slots{text-align:center;line-height:2.2;font-size:22px;padding:6px 0}
+.slot{display:inline-block;margin:0 3px}
+.chunk{display:inline-block;border-bottom:3px solid;padding:0 2px 1px;margin:0 2px;border-radius:3px 3px 0 0}
+.blank{color:var(--mute);letter-spacing:1px}
+.okw{font-weight:600}.okw.flash{animation:ldpop .35s ease}
+@keyframes ldpop{0%{transform:scale(1.35)}100%{transform:scale(1)}}
+.hinted{color:#d70015;font-weight:600;text-decoration:line-through;text-decoration-thickness:2px}
+.cur{background:rgb(47 111 237/.12);border-radius:4px}
+.rinput{display:flex;gap:8px;max-width:520px;width:100%;margin:0 auto}
+.rinput input{flex:1;font:20px var(--ui);padding:12px;border:2px solid var(--line);border-radius:12px;text-align:center;background:var(--card);color:var(--ink)}
+.rinput input.bad{border-color:#d92d20;animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.rinput button{background:var(--card);padding:0 14px;font-weight:600}
+.ans{background:var(--card);border-radius:16px;padding:16px}
+.ans .en{font:600 20px/1.35 Literata,Georgia,serif}.ans .es{color:var(--mute);margin-top:4px}
+.ans .cks{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}.ans .cks span{border-bottom:3px solid;padding:2px 4px;font-size:14px}
+.why{margin:6px 0 0;padding-left:20px}.why li{margin:6px 0}.why .ex{font-size:14px;color:var(--mute);font-style:italic}
+.grade{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:4px}
+.grade button{flex-direction:column;gap:0;min-height:62px;border-radius:14px;background:var(--card);font-weight:600;font-size:15px}
+.grade button small{font-weight:400;font-size:12px;color:var(--mute)}
+.grade button.sug{outline:2px solid var(--acc)}
+.grade [data-g="0"]{color:#d92d20}.grade [data-g="1"]{color:#c2410c}.grade [data-g="2"]{color:#1f9d6b}.grade [data-g="3"]{color:#2f6fed}
+.wtag{display:inline-block;background:var(--card);border-radius:999px;padding:4px 12px;font-weight:600;margin:0 auto}
+</style>
+<div class="rtop"><button id="revClose" aria-label="Cerrar"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="rprog"><i id="revBar"></i></div><span class="rcount" id="revCount"></span></div>
+<div class="rbody" id="revBody"></div>
+</section>
 
 <section id="reader" data-rt="claro" aria-label="Lector">
 <style>
@@ -350,8 +449,9 @@ async function rmNote(id){await S.del('notes',id).catch(()=>{});await addTomb(id
 const isLocal=b=>b.local!==false;
 
 /* ---------- ajustes ---------- */
-const DEF={sel:'app',opt:'on',fs:'on',mode:'pag',tap:'page',size:19,font:'Literata',lh:1.6,theme:'auto',margin:'normal',align:'justify'};
+const DEF={sel:'sys',opt:'on',fs:'on',mode:'pag',tap:'page',size:19,font:'Literata',lh:1.6,theme:'auto',margin:'normal',align:'justify'};
 let set={...DEF};try{Object.assign(set,JSON.parse(localStorage.getItem('lector-ajustes')||'{}'))}catch(e){}
+try{if(!localStorage.getItem('lector-sel-v2')){set.sel='sys';localStorage.setItem('lector-sel-v2','1');localStorage.setItem('lector-ajustes',JSON.stringify(set))}}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('lector-ajustes',JSON.stringify(set))}catch(e){}};
 const MARG={estrecho:14,normal:26,amplio:44};
 const FONTS=['Literata','Lora','Inter','Atkinson Hyperlegible'];
@@ -769,7 +869,7 @@ function sheetSet(){
   <div class="opt"><span>Pasar página</span>${seg('mode',[['pag','Páginas'],['scroll','Desplazamiento']])}</div>
   <div class="opt"><span>Tamaño de letra</span><div class="stp"><button data-size="-1" aria-label="Más pequeña">A−</button><b>${set.size}px</b><button data-size="1" aria-label="Más grande">A+</button></div></div>
   <div class="opt"><span>Tema</span><div class="seg" style="gap:10px">${th.map(([v,b,i,l])=>`<button data-set="theme" data-v="${v}" aria-label="${l}" style="flex-direction:column;gap:4px;padding:2px;background:none;min-width:56px"><span class="sw${set.theme===v?' on':''}" style="background:${b};color:${i};display:grid;place-items:center">Aa</span><small style="font-size:12px;color:var(--${set.theme===v?'ink':'mute'})">${l}</small></button>`).join('')}</div>${set.theme==='auto'?'<p class="small" style="margin:8px 0 0">Sigue el modo oscuro de tu teléfono.</p>':''}</div>
-  <div class="opt"><span>Seleccionar texto</span>${seg('sel',[['app','Precisa (de la app)'],['sys','Del teléfono']])}<p class="small" style="margin:8px 0 0">${set.sel==='sys'?'Usa la selección de Android, con su menú (Traductor de Google, buscar, etc.).':'Palabra por palabra, con tiradores. Para Traductor de Google usa «Google» o «Compartir» en la barra.'}</p></div>
+  <div class="opt"><span>Seleccionar texto</span>${seg('sel',[['sys','Del teléfono'],['app','Precisa (de la app)']])}<p class="small" style="margin:8px 0 0">${set.sel==='sys'?'Usa la selección de Android, con su menú (Traductor de Google, buscar, etc.).':'Palabra por palabra, con tiradores. Para Traductor de Google usa «Google» o «Compartir» en la barra.'}</p></div>
   <div class="opt"><span>Al tocar una palabra</span>${seg('tap',[['page','Pasa la página'],['dict','La traduce']])}${set.tap==='dict'?'<p class="small" style="margin:8px 0 0">Toca cualquier palabra para ver su traducción, fonética y sonido. Para pasar de página, desliza o toca los márgenes.</p>':''}</div>
   <div class="opt"><span>Fuente</span>${seg('font',FONTS.map(f=>[f,f==='Atkinson Hyperlegible'?'Atkinson':f]))}</div>
   <div class="opt"><span>Interlineado</span>${seg('lh',[[1.4,'Compacto'],[1.6,'Normal'],[1.85,'Amplio']])}</div>
@@ -849,6 +949,15 @@ sheet.addEventListener('click',async e=>{
   if(d.sayw){say(d.sayw,.95);return}
   if(d.wlook){sheetDict(d.wlook,dictCtx);return}
   if(d.wopen){const n=notes.find(x=>x.id===d.wopen);if(n)sheetDict(n.word,n.ctx||'');return}
+  if('mkcards' in d){if(dictCur)makeCards(dictCur,dictCtx);return}
+  if('gocards' in d){closeSheet();startReview();return}
+  if(d.sayw){sayLang(d.sayw,'en');return}
+  if(d.cdel){const c=(await allCards()).find(x=>x.id===d.cdel);if(!c)return;notes=notes.filter(x=>x.id!==c.id);await rmNote(c.id);updDue();const rest=(await allCards()).filter(x=>x.lemma===c.lemma);if(rest.length)sheetWordCards(c.lemma);else closeSheet();if(curView==='cards')renderCards();toast('Tarjeta borrada');return}
+  if(d.cdelall){for(const c of (await allCards()).filter(x=>x.lemma===d.cdelall)){notes=notes.filter(x=>x.id!==c.id);await rmNote(c.id)}closeSheet();updDue();if(curView==='cards')renderCards();toast('Tarjetas borradas');return}
+  if(d.npd){lsSet('lector-nuevas-dia',d.npd);sheetCardSet();if(curView==='cards')renderCards();return}
+  if(d.dopen3==='ai'){sheetAI();return}
+  if('aisave' in d){for(const p of AIP){const v=(sheet.querySelector('#k-'+p.id)?.value||'').trim();try{v?localStorage.setItem('lector-ia-'+p.id,v):localStorage.removeItem('lector-ia-'+p.id)}catch(e){}const S0=aiState();delete S0[p.id];lsSet('lector-ia-estado',JSON.stringify(S0))}toast(aiOn()?'Claves guardadas':'Sin claves: las tarjetas usarán la frase del libro');sheetAI();if(curView==='cards')renderCards();return}
+  if('aitest' in d){for(const p of AIP){const v=(sheet.querySelector('#k-'+p.id)?.value||'').trim();try{v?localStorage.setItem('lector-ia-'+p.id,v):localStorage.removeItem('lector-ia-'+p.id)}catch(e){}}aiTest();return}
   if('wsave' in d){const w=dictCur;if(!w||!B)return;if(notes.some(n=>n.type==='word'&&n.lemma===w.lemma)){toast('Ya está en Mis palabras');return}
     const n={id:uid(),book:B.id,type:'word',word:w.lemma,ipa:w.ipa||'',es:w.es||'',ctx:dictCtx||'',ch:cur,frac:posFrac(),t:Date.now()};notes.push(n);await putNote(n);toast('Guardada en Mis palabras',{label:'Ver',fn:()=>sheetToc('pw')});sheetDict(w.word,dictCtx);return}
   if(d.dl){const b=await S.get('books',d.dl);closeSheet();if(b&&await fetchBook(b)){toast('Disponible sin conexión');renderLib()}return}
@@ -1182,7 +1291,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.16-l';
+const APP_V='2026.12.16-r';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
@@ -1367,6 +1476,7 @@ async function sheetDict(text,ctx){
     <div class="dw">${ipa?`<span class="ipa">/${esc(ipa)}/</span><span class="sp">Se pronuncia: <b>${esc(respell(ipa))}</b></span>`:''}</div>
     <div class="say"><button data-say="${esc(raw)}">${SPK}Escuchar</button><button data-say="${esc(raw)}" data-slow>Despacio</button>${key!==low?`<button data-say="${esc(key)}">${SPK}${esc(key)}</button>`:''}</div>
     ${order.map(p=>`<p class="pos">${esc(POSN[p]||p)}</p><ul class="sen">${g[p].map(([es,en])=>`<li>${esc(es)}${en?`<span>${esc(en)}</span>`:''}</li>`).join('')}</ul>`).join('')}
+    ${B?`<div id="mkBox"></div>`:''}
     ${B?`<div class="acts2" style="margin-top:12px"><button class="btn${saved?' alt':''}" data-wsave ${saved?'disabled':''}>${saved?'✓ En Mis palabras':'Guardar en Mis palabras'}</button></div>`:''}`;
   }else{
     dictCur=null;
@@ -1376,7 +1486,7 @@ async function sheetDict(text,ctx){
   }
   if(dictCtx)html+=`<p class="pos">En el libro</p><p class="quote" style="font-size:16px">${esc(dictCtx)}</p><div class="say"><button data-say="${esc(dictCtx)}">${SPK}Escuchar la frase</button><button data-say="${esc(dictCtx)}" data-slow>Despacio</button></div>`;
   html+='<p class="small" style="margin-top:14px">Diccionario sin conexión basado en Wiktionary (en-es-en-Dic, Apache 2.0) y fonética de ipa-dict (MIT). La pronunciación aproximada es orientativa; el sonido usa la voz en inglés de tu teléfono.</p>';
-  openSheet('dict',head(raw)+html);
+  openSheet('dict',head(raw)+html);mkBoxDraw();
 }
 
 /* ---------- Google Drive ---------- */
@@ -1771,6 +1881,310 @@ document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreen
 /* ---------- aviso ---------- */
 let toT;function toast(m,act){const t=$('#toast');t.textContent=m;t.classList.toggle('act',!!act);if(act){const b=document.createElement('button');b.textContent=act.label;b.onclick=()=>{t.classList.remove('show','act');act.fn()};t.append(b)}t.classList.add('show');clearTimeout(toT);toT=setTimeout(()=>t.classList.remove('show','act'),act?3500:2200)}
 
+/* ---------- tarjetas tipo Anki: IA en cadena, dictado y repetición espaciada ---------- */
+const AIP=[
+  {id:'gemini',name:'Gemini (Google)',kind:'gemini',models:['gemini-flash-latest','gemini-flash-lite-latest'],keyUrl:'https://aistudio.google.com/apikey',help:'Entra con tu cuenta de Google y toca «Create API key».'},
+  {id:'groq',name:'Groq',url:'https://api.groq.com/openai/v1/chat/completions',models:['llama-3.3-70b-versatile','llama-3.1-8b-instant'],json:1,keyUrl:'https://console.groq.com/keys',help:'Crea una cuenta gratis y toca «Create API Key».'},
+  {id:'zai',name:'GLM (Z.ai)',url:'https://api.z.ai/api/paas/v4/chat/completions',models:['glm-4.7-flash','glm-4.5-flash'],keyUrl:'https://z.ai/manage-apikey/apikey-list',help:'Crea una cuenta gratis y genera una API key. Usa los modelos Flash, que son gratis.'},
+  {id:'openrouter',name:'OpenRouter',url:'https://openrouter.ai/api/v1/chat/completions',models:['openrouter/free'],keyUrl:'https://openrouter.ai/keys',help:'Crea una cuenta gratis y toca «Create Key». Incluye modelos gratis como DeepSeek.'},
+  {id:'cohere',name:'Cohere',url:'https://api.cohere.ai/compatibility/v1/chat/completions',models:['command-a-03-2025','command-r-plus-08-2024'],keyUrl:'https://dashboard.cohere.com/api-keys',help:'Al crear la cuenta te da una «Trial key» gratis (1.000 usos al mes).'},
+  {id:'deepseek',paid:1,name:'DeepSeek',url:'https://api.deepseek.com/chat/completions',models:['deepseek-chat'],json:1,keyUrl:'https://platform.deepseek.com/api_keys',help:'De pago (muy barata): necesita saldo recargado.'},
+  {id:'openai',paid:1,name:'ChatGPT (OpenAI)',url:'https://api.openai.com/v1/chat/completions',models:['gpt-5-mini','gpt-4.1-mini','gpt-4o-mini'],json:1,keyUrl:'https://platform.openai.com/api-keys',help:'De pago: la API no es gratis aunque tengas ChatGPT.'},
+  {id:'claude',paid:1,name:'Claude (Anthropic)',kind:'anthropic',models:['claude-haiku-5-5','claude-haiku-4-5'],keyUrl:'https://console.anthropic.com/settings/keys',help:'De pago: la API no es gratis aunque tengas Claude.'}
+];
+const aiKey=id=>{try{return localStorage.getItem('lector-ia-'+id)||''}catch(e){return''}};
+const aiState=()=>lsGet('lector-ia-estado',{});
+function aiMark(id,st,msg,until){const S0=aiState();S0[id]={st,msg:String(msg||'').slice(0,160),t:Date.now(),until:until||0};lsSet('lector-ia-estado',JSON.stringify(S0))}
+// ms hasta la medianoche en una zona horaria (los cupos diarios se reinician ahí)
+function msToMidnight(tz){try{const f=new Intl.DateTimeFormat('en-US',{timeZone:tz,hour12:false,hour:'numeric',minute:'numeric',second:'numeric'}).formatToParts(new Date());const g=t=>+(f.find(x=>x.type===t)?.value||0);return Math.max(60e3,(86400-((g('hour')%24)*3600+g('minute')*60+g('second')))*1000)}catch(e){return 6*3600e3}}
+// clasifica el error y decide hasta cuándo no volver a usar esa IA
+function aiFail(p,e){
+  const s=e.status||0,m=String(e.message||'');let st='error',until=Date.now()+60e3;
+  if(s===429||/quota|rate.?limit|exhausted/i.test(m)){st='agotada';
+    const daily=/per.?day|daily|PerDay|RPD|TPD|requests per day|free-models-per-day|month|balance|insufficient|402/i.test(m);
+    until=Date.now()+(daily?msToMidnight(p.id==='gemini'?'America/Los_Angeles':'UTC'):(e.retry?Math.min(e.retry,600)*1000:65e3))}
+  else if(s===401||s===403||s===400&&/api.?key|API_KEY_INVALID/i.test(m)){st='clave';until=Infinity}
+  else if(e instanceof TypeError){st='red';until=Date.now()+120e3}
+  aiMark(p.id,st,m,until===Infinity?9e15:until);return st;
+}
+// estado general: lista / agotada (con hora de regreso) / claves malas / sin claves
+function aiStatus(){
+  const st=aiState(),now=Date.now();const ks=AIP.filter(p=>aiKey(p.id));
+  if(!ks.length)return {k:'nokeys'};
+  const busy=ks.map(p=>st[p.id]).filter(x=>x&&x.until>now);
+  if(busy.length<ks.length)return {k:'ok'};
+  if(busy.every(x=>x.st==='clave'))return {k:'clave'};
+  return {k:'wait',until:Math.min(...busy.filter(x=>x.st!=='clave').map(x=>x.until))};
+}
+const hhmm=t=>new Date(t).toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'});
+function studyPill(){const k=aiStatus().k;return `<span class="stpill ${k==='ok'?'ok':k==='wait'?'wait':'off'}"><i></i>Modo estudio</span>`}
+const studyOn=()=>lsGet('lector-estudio',false)===true;
+const aiOn=()=>AIP.some(p=>aiKey(p.id));
+function aiErr(status,txt){const e=new Error(`HTTP ${status}: ${String(txt||'').slice(0,140)}`);e.status=status;return e}
+async function aiCall(p,prompt){
+  const key=aiKey(p.id);let last;
+  for(const model of p.models){
+    let r;
+    if(p.kind==='gemini'){
+      r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',temperature:.7}})});
+    }else if(p.kind==='anthropic'){
+      r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model,max_tokens:2000,system:'Respondes solo con JSON válido.',messages:[{role:'user',content:prompt}]})});
+    }else{
+      const body={model,messages:[{role:'system',content:'Respondes solo con JSON válido.'},{role:'user',content:prompt}],temperature:.7};
+      if(p.json)body.response_format={type:'json_object'};
+      r=await fetch(p.url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(body)});
+    }
+    if(r.ok){const j=await r.json();
+      if(p.kind==='gemini')return (j.candidates?.[0]?.content?.parts||[]).map(x=>x.text||'').join('');
+      if(p.kind==='anthropic')return (j.content||[]).map(x=>x.text||'').join('');
+      return j.choices?.[0]?.message?.content||''}
+    last=aiErr(r.status,await r.text().catch(()=>''));
+    const ra=+r.headers.get('retry-after');const m=last.message.match(/retryDelay"?\s*:\s*"(\d+)/);if(ra||m)last.retry=ra||+m[1];
+    if(r.status===402)last.status=429;// sin saldo: se trata como agotada
+    if(![400,404,429].includes(r.status)||r.status===400&&/api.?key|auth/i.test(last.message))throw last;
+  }
+  throw last||aiErr(404,'modelo no disponible');
+}
+function parseAIJson(t){
+  t=String(t||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'');
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('La IA no devolvió JSON');
+  return JSON.parse(t.slice(a,b+1));
+}
+// prueba las IAs en orden; si una falla o se agota, pasa a la siguiente
+async function aiAsk(prompt,onTry){
+  const today=new Date().toDateString();const errs=[];
+  for(const p of AIP){
+    if(!aiKey(p.id))continue;
+    const st=aiState()[p.id];if(st&&st.until>Date.now()){errs.push(`${p.name}: no disponible por ahora`);continue}
+    onTry?.(p.name);
+    try{const txt=await aiCall(p,prompt);const j=parseAIJson(txt);aiMark(p.id,'ok');return {json:j,provider:p.name}}
+    catch(e){
+      aiFail(p,e);errs.push(`${p.name}: ${e.message}`);logErr('ia',`${p.name}: ${e.message}`);
+    }
+  }
+  const e=new Error(errs.length?errs.join(' · '):'No hay ninguna IA configurada');e.none=!errs.length;throw e;
+}
+function cardPrompt(word,lemma,meaning,ctx){
+  return `Eres profesor de inglés para un hispanohablante (nivel intermedio). Palabra: "${lemma}"${word!==lemma?` (aparece como "${word}")`:''}.${meaning?` Significados en español: ${meaning}.`:''}
+${ctx?`Frase del libro donde aparece: "${ctx}"`:''}
+Crea EXACTAMENTE 3 frases en inglés que usen la palabra con el sentido que tiene en el libro:
+1) ${ctx?'una versión de la frase del libro (si es larga, recórtala a 6-18 palabras conservando la palabra);':'una frase cotidiana;'}
+2) y 3) frases nuevas, naturales y cotidianas, de 6 a 14 palabras.
+Para cada frase da: "en" (la frase), "es" (traducción natural al español), "chunks" (la frase en inglés dividida en 2 a 4 bloques de sentido, en orden, que juntos formen la frase exacta; cada uno {"en","es"}), y "why" (1 a 3 explicaciones breves en español sobre el uso de la palabra o la gramática, cada una {"point","ex_en","ex_es"}).
+Responde SOLO con JSON con esta forma: {"meaning_es":"significado corto en este contexto","sentences":[{"en":"","es":"","chunks":[{"en":"","es":""}],"why":[{"point":"","ex_en":"","ex_es":""}]}]}`;
+}
+const cleanStr=v=>String(v??'').replace(/\s+/g,' ').trim().slice(0,400);
+function sanitizeCards(j,lemma){
+  const out=[];
+  for(const s of (j?.sentences||[]).slice(0,3)){
+    const en=cleanStr(s.en),es=cleanStr(s.es);if(!en||en.split(' ').length>30)continue;
+    let ch=(s.chunks||[]).map(c=>({en:cleanStr(c.en),es:cleanStr(c.es)})).filter(c=>c.en);
+    if(norm(ch.map(c=>c.en).join(' ').replace(/[^\p{L}\p{N}' ]/gu,''))!==norm(en.replace(/[^\p{L}\p{N}' ]/gu,'')))ch=[{en,es}];
+    const why=(s.why||[]).slice(0,3).map(w=>({point:cleanStr(w.point),ex_en:cleanStr(w.ex_en),ex_es:cleanStr(w.ex_es)})).filter(w=>w.point);
+    out.push({en,es,chunks:ch,why});
+  }
+  return {meaning:cleanStr(j?.meaning_es),list:out};
+}
+/* --- repetición espaciada (estilo Anki) --- */
+const DAY=864e5,STEPS=[60e3,10*60e3];
+const newSrs=()=>({state:'new',due:0,ivl:0,ease:2.5,step:0,reps:0,lapses:0});
+function nextSrs(s0,g){// g: 0 otra vez, 1 difícil, 2 bien, 3 fácil
+  const s={...s0},now=Date.now();s.reps++;
+  if(s.state==='new'||s.state==='learn'||s.state==='relearn'){
+    if(g===0){s.state=s.state==='relearn'?'relearn':'learn';s.step=0;s.due=now+STEPS[0]}
+    else if(g===1){s.state=s.state==='relearn'?'relearn':'learn';s.due=now+(s.step===0?6*60e3:STEPS[1])}
+    else if(g===2){if(s.step+1<STEPS.length&&s.state!=='relearn'){s.step++;s.state='learn';s.due=now+STEPS[s.step]}else{s.state='review';s.ivl=Math.max(1,s.state==='relearn'?Math.round(s.ivl*.5):1);s.due=now+s.ivl*DAY}}
+    else{s.state='review';s.ivl=Math.max(4,s.ivl||0);s.ease+=.15;s.due=now+s.ivl*DAY}
+  }else{
+    if(g===0){s.lapses++;s.ease=Math.max(1.3,s.ease-.2);s.state='relearn';s.step=0;s.ivl=Math.max(1,Math.round(s.ivl*.5));s.due=now+STEPS[1]}
+    else if(g===1){s.ease=Math.max(1.3,s.ease-.15);s.ivl=Math.max(s.ivl+1,Math.round(s.ivl*1.2));s.due=now+s.ivl*DAY}
+    else if(g===2){s.ivl=Math.max(s.ivl+1,Math.round(s.ivl*s.ease));s.due=now+s.ivl*DAY}
+    else{s.ease+=.15;s.ivl=Math.max(s.ivl+2,Math.round(s.ivl*s.ease*1.3));s.due=now+s.ivl*DAY}
+  }
+  return s;
+}
+function fmtIvl(ms){const m=Math.round(ms/60e3);if(m<60)return `${Math.max(1,m)} min`;const h=Math.round(m/60);if(h<24)return `${h} h`;const d=Math.round(h/24);if(d<31)return `${d} d`;const mo=Math.round(d/30);return mo<12?`${mo} mes${mo>1?'es':''}`:`${(d/365).toFixed(1).replace('.',',')} años`}
+const allCards=async()=>(await S.all('notes').catch(()=>[])).filter(n=>n.type==='card');
+const endOfDay=()=>{const d=new Date();d.setHours(23,59,59,999);return d.getTime()};
+const newPerDay=()=>+lsGet('lector-nuevas-dia',20)||20;
+function newDoneToday(){const r=lsGet('lector-nuevas-hoy',{});return r.day===new Date().toDateString()?r.n:0}
+function bumpNew(){const n=newDoneToday()+1;lsSet('lector-nuevas-hoy',JSON.stringify({day:new Date().toDateString(),n}))}
+async function cardQueue(){
+  const cs=await allCards(),now=Date.now(),eod=endOfDay();
+  const lrn=cs.filter(c=>c.srs.state==='learn'||c.srs.state==='relearn').filter(c=>c.srs.due<=now+20*60e3).sort((a,b)=>a.srs.due-b.srs.due);
+  const rev=cs.filter(c=>c.srs.state==='review'&&c.srs.due<=eod).sort((a,b)=>a.srs.due-b.srs.due);
+  const nw=cs.filter(c=>c.srs.state==='new').sort((a,b)=>a.created-b.created).slice(0,Math.max(0,newPerDay()-newDoneToday()));
+  return {lrn,rev,nw,all:cs};
+}
+async function updDue(){
+  try{const q=await cardQueue();const n=studyOn()?q.lrn.length+q.rev.length+q.nw.length:0;
+    const b=$('#dueBadge');if(b){b.hidden=!n;b.textContent=n}
+    for(const id of ['menuBtn','menuBtn2']){const m=$('#'+id);if(!m)continue;let d=m.querySelector('.bd');if(n&&!d){d=document.createElement('i');d.className='bd';m.append(d)}if(!n&&d)d.remove()}
+  }catch(e){}
+}
+/* --- crear tarjetas desde el diccionario --- */
+function mkBoxDraw(failed){
+  const box=sheet.querySelector('#mkBox');if(!box)return;
+  if(!studyOn()){box.innerHTML='';return}
+  const a=aiStatus();
+  box.innerHTML=`<div class="stwrap">${studyPill()}</div>`+(a.k==='ok'?`<button class="btn full${failed?' alt':''}" data-mkcards>${failed?'Intentar de nuevo':'Practicar con 3 frases'}</button>`:a.k==='wait'?'':`<button class="btn full alt" data-dopen3="ai">Configurar IA</button>`);
+}
+async function makeCards(w,ctx){
+  if(!B){toast('Abre un libro para practicar');return}
+  const exist=(await allCards()).filter(c=>c.lemma===w.lemma);
+  if(exist.length){toast(`Ya tienes ${exist.length} tarjetas de «${w.lemma}»`,{label:'Repasar',fn:()=>{closeSheet();showView('cards')}});return}
+  const box=sheet.querySelector('#mkBox');const say=t=>{if(box)box.innerHTML=`<div class="scard"><span class="ic busy">${SYNC_SVG}</span><div><b>Creando 3 frases…</b><span>${esc(t)}</span></div></div>`};
+  let made=[],prov='';
+  if(aiStatus().k!=='ok'){mkBoxDraw();return}
+  say('Preguntando a la IA');
+  try{const r=await aiAsk(cardPrompt(w.word,w.lemma,w.es,ctx),n=>say('Con '+n));prov=r.provider;made=sanitizeCards(r.json,w.lemma).list}
+  catch(e){}
+  if(!made.length){mkBoxDraw(true);return}
+  const now=Date.now();
+  for(const [i,s] of made.entries()){
+    const c={id:uid(),type:'card',book:B.id,bookTitle:meta?.title||'',word:w.word,lemma:w.lemma,ipa:w.ipa||'',meaning:w.es||'',en:s.en,es:s.es,chunks:s.chunks,why:s.why,src:prov||'libro',srs:newSrs(),created:now+i,frac:posFrac()};
+    notes.push(c);await putNote(c);
+  }
+  updDue();
+  if(box)box.innerHTML=`<div class="scard"><span class="ic ok">${IC.check}</span><div><b>${made.length} ${made.length===1?'tarjeta creada':'tarjetas creadas'}</b><span>Con ${esc(prov)}</span></div></div><button class="btn full" data-gocards>Repasar ahora</button>`;
+}
+/* --- vistas: menú lateral, tarjetas --- */
+let curView='lib';
+function drawStudy(){const on=studyOn(),a=aiStatus();const sw=$('#studySw');sw.classList.toggle('on',on);sw.classList.toggle('wait',on&&a.k!=='ok');}
+function openDrawer(){drawStudy();$('#drawer').hidden=false;$('#drawerScrim').hidden=false;$('#drawerV').textContent='Versión '+APP_V;for(const b of document.querySelectorAll('#drawer [data-view]'))b.classList.toggle('on',b.dataset.view===curView);updDue()}
+function closeDrawer(){$('#drawer').hidden=true;$('#drawerScrim').hidden=true}
+function showView(v){curView=v;closeDrawer();$('#lib').hidden=v!=='lib';$('#cardsView').hidden=v!=='cards';if(v==='cards')renderCards();else renderLib();scrollTo(0,0)}
+$('#drawerScrim').onclick=closeDrawer;
+$('#drawer').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if('study' in b.dataset){const on=!studyOn();lsSet('lector-estudio',on?'true':'false');drawStudy();updDue();if(on&&aiStatus().k==='nokeys'){closeDrawer();sheetAI()}else toast(on?'Modo estudio activado':'Modo estudio apagado');return}
+  if(b.dataset.view){showView(b.dataset.view);return}
+  const o=b.dataset.dopen;closeDrawer();if(o==='ai')sheetAI();else if(o==='drive')sheetDrive();else if(o==='errs')sheetErrors();});
+$('#menuBtn').onclick=openDrawer;$('#menuBtn2').onclick=openDrawer;
+$('#cardSet').onclick=()=>sheetCardSet();
+async function renderCards(){
+  const q=await cardQueue();const due=q.lrn.length+q.rev.length+q.nw.length;const body=$('#cardsBody');
+  const byW=new Map();for(const c of q.all){if(!byW.has(c.lemma))byW.set(c.lemma,[]);byW.get(c.lemma).push(c)}
+  if(!q.all.length){body.innerHTML=`<div id="cardsEmpty"><svg viewBox="0 0 120 80" width="120" height="80" aria-hidden="true"><rect x="10" y="18" width="70" height="50" rx="8" fill="currentColor" opacity=".12"/><rect x="34" y="8" width="70" height="50" rx="8" fill="#2f6fed"/><path d="M48 30h42M48 40h28" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg><h2>Aún no tienes tarjetas</h2><p>Activa el <b>Modo estudio</b> en el menú ☰. Luego, mientras lees, abre una palabra en el diccionario y toca <b>Practicar con 3 frases</b>.</p>${aiOn()?'':'<p>Para que se creen 3 frases con traducción y explicación, configura una IA gratis.</p><button class="btn" data-dopen2="ai" style="margin-top:8px">Configurar IA</button>'}</div>`;updDue();return}
+  body.innerHTML=`<div class="cstats"><div class="new"><b>${q.nw.length}</b><span>Nuevas</span></div><div class="lrn"><b>${q.lrn.length}</b><span>Aprendiendo</span></div><div class="rev"><b>${q.rev.length}</b><span>Para repasar</span></div></div>
+  ${due?`<button class="btn full" data-startrev>Estudiar ahora · ${due}</button>`:`<div class="scard"><span class="ic ok">${IC.check}</span><div><b>¡Al día!</b><span>No hay tarjetas pendientes por hoy.</span></div></div>`}
+  <p class="sec">Tus palabras (${byW.size} · ${q.all.length} tarjetas)</p>
+  <div class="wlist">${[...byW.entries()].sort((a,b)=>Math.max(...b[1].map(c=>c.created))-Math.max(...a[1].map(c=>c.created))).map(([l,cs])=>{const nx=Math.min(...cs.map(c=>c.srs.due||Date.now()));const st=cs.every(c=>c.srs.state==='new')?'Nueva':nx<=Date.now()?'Para hoy':'Próximo repaso en '+fmtIvl(nx-Date.now());return `<button class="mrow" data-cword="${esc(l)}"><span class="tx"><b>${esc(l)}</b><small>${esc(cs[0].meaning||'')}${cs[0].meaning?' · ':''}${cs.length} ${cs.length===1?'frase':'frases'} · ${st}</small></span>${IC.chev}</button>`}).join('')}</div>`;
+  updDue();
+}
+$('#cardsBody').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+  if('startrev' in b.dataset){startReview();return}
+  if(b.dataset.dopen2==='ai'){sheetAI();return}
+  if(b.dataset.cword){sheetWordCards(b.dataset.cword)}});
+async function sheetWordCards(lemma){
+  const cs=(await allCards()).filter(c=>c.lemma===lemma);
+  openSheet('wcards',head(lemma)+`${cs[0]?.ipa?`<p class="small" style="margin:0">/${esc(cs[0].ipa)}/ · ${esc(cs[0].meaning||'')}</p>`:''}
+  ${cs.map(c=>`<div class="nrow"><div class="it" style="flex-direction:column;align-items:flex-start;cursor:default"><span class="q">${esc(c.en)}</span>${c.es?`<span class="s">${esc(c.es)}</span>`:''}<span class="s">${c.srs.state==='new'?'Nueva':'Próximo repaso: '+(c.srs.due<=Date.now()?'hoy':fmtIvl(c.srs.due-Date.now()))}${c.bookTitle?' · '+esc(c.bookTitle):''}</span></div><button data-sayw="${esc(c.en)}" aria-label="Escuchar">${SPK}</button><button data-cdel="${esc(c.id)}" aria-label="Borrar tarjeta">${IC.trash}</button></div>`).join('')}
+  <div class="acts2" style="margin-top:12px"><button class="btn alt danger" data-cdelall="${esc(lemma)}">${IC.trash}Borrar todas las tarjetas de esta palabra</button></div>`);
+}
+function sheetCardSet(){
+  const n=newPerDay();
+  openSheet('cset',head('Ajustes de tarjetas')+`<div class="opt"><span>Tarjetas nuevas por día</span><div class="seg">${[5,10,20,30,50].map(v=>`<button data-npd="${v}" class="${v===n?'on':''}">${v}</button>`).join('')}</div></div>
+  <button class="mrow" data-dopen3="ai">${IC.log}<span class="tx"><b>IA para crear frases</b><small>${AIP.filter(p=>aiKey(p.id)).map(p=>p.name).join(', ')||'Ninguna configurada'}</small></span>${IC.chev}</button>`);
+}
+function sheetAI(){
+  const st=aiState(),today=new Date().toDateString();
+  const lab=p=>{const s=st[p.id];if(!aiKey(p.id))return 'Sin clave';if(!s||s.st==='ok')return s?'Funcionando':'Lista';if(s.st==='clave')return 'La clave no es válida';if(s.until>Date.now()){if(s.st==='agotada')return 'Agotada por el momento · vuelve hacia las '+hhmm(s.until);if(s.st==='red')return 'No responde desde el navegador';return 'Falló hace poco; se reintenta en un minuto'}return 'Lista'};
+  openSheet('ai',head('IA para crear tarjetas')+`<p style="margin:4px 0 10px">La app usa estas IAs gratis <b>en orden</b>: si una se agota o falla, pasa sola a la siguiente. Si todas están agotadas, el Modo estudio se pone naranja hasta que se restauren. Basta con una; con dos o tres tienes más tarjetas al día.</p>
+  <p class="sec">Gratis</p>${AIP.map((p,i)=>`${p.id==='deepseek'?'<p class="sec">De pago (opcional, van al final)</p>':''}<div class="opt"><span>${i+1}. ${p.name} · <b style="color:var(--ink)">${lab(p)}</b></span><input type="search" id="k-${p.id}" placeholder="Pega aquí tu clave" autocomplete="off" value="${esc(aiKey(p.id))}"><p class="small" style="margin:6px 0 0">${p.help} <a href="${p.keyUrl}" target="_blank" rel="noopener" style="color:var(--acc)">Conseguir clave</a></p></div>`).join('')}
+  <div class="acts2" style="margin-top:12px"><button class="btn" data-aisave>Guardar</button><button class="btn alt" data-aitest>Probar</button></div>
+  <p class="small">Las claves se guardan solo en este dispositivo. Los planes gratis tienen límites diarios que cada empresa puede cambiar.</p>`);
+}
+async function aiTest(){
+  const box=document.createElement('div');sheet.append(box);box.innerHTML=`<div class="scard"><span class="ic busy">${SYNC_SVG}</span><div><b>Probando…</b></div></div>`;
+  const res=[];for(const p of AIP){if(!aiKey(p.id))continue;try{const t=await aiCall(p,'Responde solo con este JSON: {"ok":true}');parseAIJson(t);aiMark(p.id,'ok');res.push(`✓ ${p.name}`)}catch(e){const s=e.status||0;aiFail(p,e);res.push(`✗ ${p.name}: ${s===429?'agotada por el momento':(s===401||s===403)?'clave no válida':(e instanceof TypeError)?'no responde desde el navegador':e.message}`);logErr('ia',`Prueba ${p.name}: ${e.message}`)}}
+  sheetAI();toast(res.join(' · ')||'Pega al menos una clave');
+}
+/* --- repaso: dictado palabra por palabra --- */
+const CCOL=['#a855f7','#e11d74','#0ea5a4','#6366f1','#8b5e3c','#64748b'];
+let RV=null;
+const ncmp=s=>norm(String(s).replace(/[\u2018\u2019\u02BC`´]/g,"'")).replace(/[^\p{L}\p{N}']/gu,'');
+function tokensOf(c){
+  const out=[];(c.chunks?.length?c.chunks:[{en:c.en}]).forEach((ch,ci)=>{for(const w of ch.en.split(/\s+/).filter(Boolean))out.push({raw:w,key:ncmp(w),ci})});
+  return out.filter(t=>t.key||out.length===1);
+}
+async function startReview(){
+  const q=await cardQueue();const list=[...q.lrn,...q.rev,...q.nw];if(!list.length){toast('No hay tarjetas para hoy');return}
+  RV={queue:list,done:0,total:list.length};$('#rev').hidden=false;document.body.style.overflow='hidden';nextCard();
+}
+function closeReview(){try{speechSynthesis.cancel()}catch(e){}$('#rev').hidden=true;document.body.style.overflow='';RV=null;renderCards()}
+$('#revClose').onclick=closeReview;
+function sayLang(text,lang,rate){
+  if(!('speechSynthesis' in window))return;const v=voices.find(v=>v.lang?.toLowerCase().startsWith(lang))||null;
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=v?.lang||(lang==='es'?'es-ES':'en-US');if(v)u.voice=v;u.rate=rate||.95;speechSynthesis.speak(u);
+}
+function nextCard(){
+  if(!RV)return;const c=RV.queue.shift();
+  if(!c){$('#revBody').innerHTML=`<div class="scard" style="margin-top:30px"><span class="ic ok">${IC.check}</span><div><b>¡Sesión terminada!</b><span>${RV.done} ${RV.done===1?'tarjeta':'tarjetas'} estudiadas. Vuelve mañana para el siguiente repaso.</span></div></div><button class="btn full" id="revEnd">Listo</button>`;$('#revEnd').onclick=closeReview;$('#revBar').style.width='100%';return}
+  RV.c=c;RV.toks=tokensOf(c);RV.phase=1;RV.pos=0;RV.hints=0;RV.wrong=0;RV.t0=Date.now();RV.hinted=new Set();RV.t1=0;
+  $('#revBar').style.width=Math.round(RV.done/RV.total*100)+'%';$('#revCount').textContent=`${RV.done+1}/${RV.total}`;
+  drawCard();setTimeout(()=>sayLang(c.en,'en'),250);
+}
+function slotsHtml(){
+  const t=RV.toks;let h='';let ci=-1;
+  t.forEach((w,i)=>{
+    if(w.ci!==ci){if(ci>=0)h+='</span>';ci=w.ci;h+=`<span class="chunk" style="border-color:${CCOL[ci%CCOL.length]}">`}
+    const shown=i<RV.pos;const cls=shown?(RV.hinted.has(i)?'hinted':'okw'):'blank'+(i===RV.pos?' cur':'');
+    h+=`<span class="slot ${cls}" data-i="${i}">${shown?esc(w.raw):'_'.repeat(Math.min(12,Math.max(2,w.key.length)))}</span>`;
+  });
+  return h+(ci>=0?'</span>':'');
+}
+function drawCard(){
+  const c=RV.c;const p1=RV.phase===1;
+  $('#revBody').innerHTML=`<div class="rctx">${esc(c.bookTitle||'')}</div>
+  <div style="text-align:center"><span class="wtag">${esc(c.lemma)}${c.meaning?` · ${esc(c.meaning)}`:''}</span></div>
+  <div class="rphase">${p1?'Escucha y escribe la frase en inglés':'Ahora escríbela en inglés, de memoria'}</div>
+  <div class="rplay">${p1?`<button class="big" data-play="en" aria-label="Escuchar">${SPK}</button><button data-play="slow">Despacio</button>`:`<button class="big" data-play="es" aria-label="Escuchar en español">${SPK}</button><button data-show-es>Ver en español</button>`}</div>
+  <div id="esLine" class="rctx" hidden>${esc(c.es||'')}</div>
+  <div class="slots" id="slots">${slotsHtml()}</div>
+  <div class="rinput"><input id="rIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="Escribe una palabra…"><button data-hint>Pista</button></div>
+  <p class="small" style="text-align:center;margin:0">Escribe cada palabra; se revisa sola. «Pista» muestra la siguiente.</p>`;
+  const inp=$('#rIn');inp.focus();let tm=0;
+  inp.addEventListener('input',()=>{clearTimeout(tm);const v=inp.value;if(/\s$/.test(v)){checkWord(v.trim());return}tm=setTimeout(()=>checkWord(inp.value.trim(),true),900)});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();checkWord(inp.value.trim())}});
+}
+function checkWord(v,soft){
+  if(!RV||!v)return;const inp=$('#rIn');
+  // se aceptan varias palabras pegadas
+  const parts=v.split(/\s+/);let ok=0;
+  for(const pv of parts){const exp=RV.toks[RV.pos];if(!exp)break;if(ncmp(pv)===exp.key){RV.pos++;ok++}else break}
+  if(ok){inp.value='';redrawSlots(true);if(RV.pos>=RV.toks.length)phaseDone();return}
+  if(soft&&RV.toks[RV.pos]&&RV.toks[RV.pos].key.startsWith(ncmp(v)))return;// todavía escribiendo
+  RV.wrong++;inp.classList.remove('bad');void inp.offsetWidth;inp.classList.add('bad');
+  if(RV.wrong%3===0)useHint();
+}
+function useHint(){if(!RV||RV.pos>=RV.toks.length)return;RV.hinted.add(RV.pos);RV.hints++;RV.pos++;$('#rIn').value='';redrawSlots(true);if(RV.pos>=RV.toks.length)phaseDone()}
+function redrawSlots(flash){const s=$('#slots');if(!s)return;s.innerHTML=slotsHtml();if(flash){const last=s.querySelector(`[data-i="${RV.pos-1}"]`);last?.classList.add('flash')}}
+function phaseDone(){
+  if(RV.phase===1){RV.t1=Date.now()-RV.t0;RV.h1=RV.hints;
+    if(RV.c.es){RV.phase=2;RV.pos=0;RV.hinted=new Set();RV.t0=Date.now();setTimeout(()=>{drawCard();sayLang(RV.c.es,'es')},600);return}}
+  RV.t2=RV.phase===2?Date.now()-RV.t0:0;setTimeout(showAnswer,500);
+}
+function suggestGrade(){const n=RV.toks.length||1;const secs=(RV.t1+(RV.t2||0))/1000/(RV.phase===2?2:1)/n;if(RV.hints>Math.max(1,n/3))return 0;if(RV.hints)return 1;if(secs<=4)return 3;if(secs>12)return 1;return 2}
+function showAnswer(){
+  const c=RV.c,s=c.srs,sug=suggestGrade();const hl=c.en.replace(new RegExp(`\\b(${(c.word||c.lemma).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})\\b`,'i'),'\u0001$1\u0002');
+  $('#revBody').innerHTML=`<div style="text-align:center"><span class="wtag">${esc(c.lemma)}${c.ipa?` · /${esc(c.ipa)}/`:''}</span></div>
+  <div class="ans"><div class="en">${esc(hl).replace('\u0001','<u>').replace('\u0002','</u>')}</div>${c.es?`<div class="es">${esc(c.es)}</div>`:''}
+  ${c.chunks?.length>1?`<div class="cks">${c.chunks.map((k,i)=>`<span style="border-color:${CCOL[i%CCOL.length]}"><b>${esc(k.en)}</b>${k.es?` · ${esc(k.es)}`:''}</span>`).join('')}</div>`:''}
+  <div class="rplay" style="margin-top:12px;justify-content:flex-start"><button data-play="en">${SPK}Inglés</button>${c.es?`<button data-play="es">${SPK}Español</button>`:''}</div></div>
+  ${c.why?.length?`<div class="ans"><b>¿Por qué?</b><ol class="why">${c.why.map(w=>`<li>${esc(w.point)}${w.ex_en?`<div class="ex">✅ ${esc(w.ex_en)}${w.ex_es?` → ${esc(w.ex_es)}`:''}</div>`:''}</li>`).join('')}</ol></div>`:''}
+  <p class="small" style="text-align:center;margin:0">${RV.hints?`Usaste ${RV.hints} ${RV.hints===1?'pista':'pistas'} · `:''}¿Qué tal te fue?</p>
+  <div class="grade">${['Otra vez','Difícil','Bien','Fácil'].map((l,g)=>`<button data-g="${g}" class="${g===sug?'sug':''}">${l}<small>${fmtIvl(nextSrs(s,g).due-Date.now())}</small></button>`).join('')}</div>`;
+}
+$('#revBody').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!RV)return;const c=RV.c;
+  if(b.dataset.play){const m=b.dataset.play;if(m==='es')sayLang(c.es,'es');else sayLang(c.en,'en',m==='slow'?.6:.95);return}
+  if('showEs' in b.dataset){$('#esLine').hidden=false;return}
+  if('hint' in b.dataset){useHint();$('#rIn')?.focus();return}
+  if(b.dataset.g!=null){const g=+b.dataset.g;const wasNew=c.srs.state==='new';c.srs=nextSrs(c.srs,g);await putNote(c);const i=notes.findIndex(n=>n.id===c.id);if(i>=0)notes[i]=c;if(wasNew)bumpNew();
+    RV.done++;if(c.srs.due<=Date.now()+20*60e3){RV.queue.push(c);RV.total++}nextCard();updDue()}
+});
+
 /* ---------- inicio ---------- */
 (async()=>{
   if(typeof JSZip==='undefined'){toast('No se pudo cargar el lector de EPUB. Revisa la conexión.')}
@@ -1778,7 +2192,7 @@ let toT;function toast(m,act){const t=$('#toast');t.textContent=m;t.classList.to
   let last=null;try{last=localStorage.getItem('lector-ultimo')}catch(e){}
   try{navigator.storage?.persist?.()}catch(e){}
   try{let had=!!navigator.serviceWorker?.controller;navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(!had){had=true;return}toast('Hay una versión nueva de la app',{label:'Actualizar',fn:()=>location.reload()})})}catch(e){}
-  updErrLink();
+  updErrLink();updDue();
   updDriveBtn();
   if(!inFrame&&DRV.cid)loadGis().catch(()=>{});
   if(driveOn()){if(DRV.token)sync(false);else{needAuth=true;updDriveBtn()}}
