@@ -1295,7 +1295,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.16-u';
+const APP_V='2026.12.16-v';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
@@ -1443,7 +1443,7 @@ function say(text,rate){
   if(!('speechSynthesis' in window)){toast('Tu navegador no puede leer en voz alta');return}
   const v=pickVoice('en');
   if(voices.length&&!v){toast('Instala la voz en inglés: Ajustes → Accesibilidad → Texto a voz');return}
-  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=v?v.lang.replace('_','-'):'en-US';if(v)u.voice=v;u.rate=rate||.95;speechSynthesis.speak(u);
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(endText(text));u.lang=v?v.lang.replace('_','-'):'en-US';if(v)u.voice=v;u.rate=rate||.95;speechSynthesis.speak(u);
 }
 function wordAt(x,y){
   const r=document.caretRangeFromPoint?.(x,y);if(!r||!col.contains(r.startContainer)||r.startContainer.nodeType!==3)return null;
@@ -2144,6 +2144,7 @@ async function startReview(){
 function closeReview(){try{speechSynthesis.cancel()}catch(e){}$('#rev').hidden=true;document.body.style.overflow='';RV=null;renderCards()}
 $('#revClose').onclick=closeReview;
 // voz: elige una voz del idioma pedido y normaliza el código (Android usa en_US)
+const endText=t=>{t=String(t||'').trim();return /[.!?…]$/.test(t)?t:t+'.'};
 function pickVoice(lang){
   if(!voices.length)loadVoices();
   const L=v=>(v.lang||'').replace('_','-').toLowerCase();
@@ -2153,7 +2154,7 @@ function pickVoice(lang){
 }
 function sayLang(text,lang,rate){
   if(!('speechSynthesis' in window)||!text)return;const v=pickVoice(lang);
-  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(endText(text));
   u.lang=v?v.lang.replace('_','-'):(lang==='es'?'es-US':'en-US');if(v)u.voice=v;u.rate=rate||.95;speechSynthesis.speak(u);
 }
 function nextCard(){
@@ -2208,7 +2209,7 @@ function checkWord(v,soft){
 function useHint(kind){
   if(!RV)return;const i=firstOpen();if(i<0)return;
   if(!RV.hinted.has(i)){RV.hinted.add(i);RV.hints++}
-  if(kind==='audio')sayLang(RV.toks[i].raw.replace(/[^\p{L}\p{N}'’-]/gu,''),'en',.8);else{RV.peek=i;redrawSlots()}
+  if(kind==='audio')sayLang(RV.toks[i].raw.replace(/[^\p{L}\p{N}'’-]/gu,''),'en',.85);else{RV.peek=i;redrawSlots()}
 }
 function redrawSlots(flash){const s=$('#slots');if(!s)return;s.innerHTML=slotsHtml();if(flash&&RV.last>=0){s.querySelector(`[data-i="${RV.last}"]`)?.classList.add('flash')}}
 function phaseDone(){
