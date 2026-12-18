@@ -192,6 +192,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 <button class="di" data-view="lib"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h4v16H5zM10 4h4v16h-4zM15.5 5l3.8-.9 3 14.6-3.8.9z"/></svg>Biblioteca</button>
 <button class="di" data-view="cards"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>Tarjetas<span class="bd" id="dueBadge" hidden></span></button>
 <button class="di" data-study><svg class="i" viewBox="0 0 24 24"><path d="M3 9l9-5 9 5-9 5z"/><path d="M7 11.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-4.5"/></svg><span style="flex:1">Modo estudio</span><span class="swt" id="studySw"></span></button>
+<button class="di" data-dopen="prac"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>Práctica</button>
 <div class="dsep"></div>
 <button class="di" data-dopen="ai"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></svg>IA para tarjetas</button>
 <button class="di" data-dopen="drive"><svg class="i" viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.6 4.2 4.2 0 0 0 7 18z"/></svg>Google Drive</button>
@@ -260,6 +261,33 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 </style>
 <div class="rtop"><button id="revClose" aria-label="Cerrar"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="rprog"><i id="revBar"></i></div><span class="rcount" id="revCount"></span></div>
 <div class="rbody" id="revBody"></div>
+</section>
+
+<section id="prac" hidden aria-label="Práctica">
+<style>
+#prac{position:fixed;inset:0;z-index:12;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:auto;box-shadow:inset 0 0 0 1px var(--edge)}
+#prac[hidden]{display:none}
+#prac .ptop{display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 6px 0}
+#prac .ptop .pt{flex:1;min-width:0;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#prac .pbody{flex:1;max-width:680px;width:100%;margin:0 auto;padding:6px 18px 28px;display:flex;flex-direction:column;gap:14px}
+.psteps{display:flex;gap:6px}
+.psteps span{flex:1;text-align:center;font-size:12px;font-weight:600;color:var(--mute);padding:8px 2px 7px;border-bottom:3px solid var(--line)}
+.psteps span.on{color:var(--ink);border-color:var(--acc)}.psteps span.done{color:#1f9d6b;border-color:#1f9d6b}
+.pask{font-weight:600;font-size:16px;text-align:center}
+.psent{font:500 22px/1.45 Literata,Georgia,serif;text-align:center;padding:6px 2px}
+.psent.es{font-style:italic}
+.psent .ok{color:#1f9d6b}.psent .miss{color:#d92d20;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.pyou{font-size:15px;color:var(--mute);text-align:center}.pyou .extra{color:#d92d20;text-decoration:line-through}
+#pIn{width:100%;min-height:96px;font:18px/1.45 var(--ui);padding:12px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);resize:vertical}
+#pIn:focus{outline:none;border-color:var(--acc)}
+.pbtns{display:flex;gap:8px;flex-wrap:wrap}.pbtns .btn{flex:1}
+.pres{text-align:center;font-weight:700;font-size:15px}.pres.good{color:#1f9d6b}.pres.bad{color:#c2410c}
+.plink{background:none;color:var(--mute);font-size:14px;text-decoration:underline;min-height:40px;align-self:center}
+.porig{background:var(--card);border-radius:14px;padding:12px 14px;font:17px/1.45 Literata,Georgia,serif}
+.porig small{display:block;font:600 12px var(--ui);color:var(--mute);margin-bottom:4px}
+</style>
+<div class="ptop"><button id="pracClose" aria-label="Cerrar práctica"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span class="pt" id="pracInfo"></span><button id="pracSkip" aria-label="Saltar frase"><svg class="i" viewBox="0 0 24 24"><path d="M6 5l8 7-8 7zM17 5v14"/></svg></button></div>
+<div class="pbody" id="pracBody"></div>
 </section>
 
 <section id="reader" data-rt="claro" aria-label="Lector">
@@ -332,6 +360,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   <button id="bToc" aria-label="Índice, marcadores y subrayados"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
   <button id="bSearch" aria-label="Buscar en el libro"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg></button>
   <button id="bMark" aria-label="Marcar esta página" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M6.5 4h11v16.5L12 16.8l-5.5 3.7z"/></svg></button>
+  <button id="bPrac" aria-label="Práctica: leer, interpretar y decir"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
   <button id="bSet" aria-label="Ajustes de lectura">Aa</button>
 </header>
 <div id="pg"><div id="chnavTop"></div><div id="col"></div><div id="chnav"></div></div>
@@ -1295,7 +1324,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.16-v';
+const APP_V='2026.12.17-a';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
@@ -2088,7 +2117,7 @@ $('#drawerScrim').onclick=closeDrawer;
 $('#drawer').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if('study' in b.dataset){const on=!studyOn();lsSet('lector-estudio',on?'true':'false');drawStudy();updDue();if(on){closeDrawer();sheetStudy()}else toast(on?'Modo estudio activado':'Modo estudio apagado');return}
   if(b.dataset.view){showView(b.dataset.view);return}
-  const o=b.dataset.dopen;closeDrawer();if(o==='ai')sheetAI();else if(o==='drive')sheetDrive();else if(o==='errs')sheetErrors();});
+  const o=b.dataset.dopen;closeDrawer();if(o==='prac')pracFromLib();else if(o==='ai')sheetAI();else if(o==='drive')sheetDrive();else if(o==='errs')sheetErrors();});
 $('#menuBtn').onclick=openDrawer;$('#menuBtn2').onclick=openDrawer;
 $('#cardSet').onclick=()=>sheetCardSet();
 async function renderCards(){
@@ -2234,6 +2263,132 @@ $('#revBody').addEventListener('click',async e=>{const b=e.target.closest('butto
     RV.done++;if(c.srs.due<=Date.now()+20*60e3){RV.queue.push(c);RV.total++}nextCard();updDue()}
 });
 
+/* ---------- modo práctica: leer en voz alta, interpretar y volver a decir en inglés (sin IA) ---------- */
+const NUMW=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
+// claves comparables de una palabra: sin mayúsculas, tildes ni puntuación; contracciones y números expandidos
+function wkeys(w){
+  let t=String(w).toLowerCase().replace(/[\u2018\u2019\u02BC`´]/g,"'");
+  t=t.replace(/\bcan't\b/g,'can not').replace(/\bwon't\b/g,'will not').replace(/\bshan't\b/g,'shall not').replace(/n't\b/g,' not')
+     .replace(/'re\b/g,' are').replace(/'m\b/g,' am').replace(/'ll\b/g,' will').replace(/'ve\b/g,' have').replace(/\bcannot\b/g,'can not');
+  return t.split(/[\s\-–—/]+/).map(x=>{const k=ncmp(x).replace(/^'+|'+$/g,'');return /^\d+$/.test(k)&&+k<=20?NUMW[+k]:k}).filter(Boolean);
+}
+function tokenize(s){const toks=[];for(const raw of String(s).split(/\s+/).filter(Boolean)){const ks=wkeys(raw);if(ks.length)toks.push({raw,ks})}return toks}
+// compara palabra por palabra (subsecuencia común más larga)
+function wordDiff(orig,said){
+  const O=tokenize(orig),U=tokenize(said);
+  const of=[],uf=[];O.forEach((t,i)=>t.ks.forEach(k=>of.push({k,i})));U.forEach((t,i)=>t.ks.forEach(k=>uf.push({k,i})));
+  const n=of.length,m=uf.length,L=Array.from({length:n+1},()=>new Uint16Array(m+1));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=of[i].k===uf[j].k?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const om=new Array(n).fill(false),um=new Array(m).fill(false);
+  for(let i=0,j=0;i<n&&j<m;){if(of[i].k===uf[j].k){om[i]=um[j]=true;i++;j++}else if(L[i+1][j]>=L[i][j+1])i++;else j++}
+  const oOk=O.map(()=>true),uOk=U.map(()=>true);of.forEach((x,i)=>{if(!om[i])oOk[x.i]=false});uf.forEach((x,j)=>{if(!um[j])uOk[x.i]=false});
+  const hit=oOk.filter(Boolean).length,extra=uOk.filter(x=>!x).length;
+  return {O,U,oOk,uOk,hit,extra,total:O.length,perfect:hit===O.length&&!extra};
+}
+const diffOrigHtml=d=>d.O.map((t,i)=>`<span class="${d.oOk[i]?'ok':'miss'}">${esc(t.raw)}</span>`).join(' ');
+const diffYouHtml=d=>d.U.map((t,i)=>d.uOk[i]?esc(t.raw):`<span class="extra">${esc(t.raw)}</span>`).join(' ');
+// frases del capítulo; las muy largas se parten por comas o punto y coma
+function splitSentences(text){
+  const t=String(text||'').replace(/\s+/g,' ').trim();if(!t)return[];
+  const parts=t.split(/(?<=[.!?…]["”’»)\]]?)\s+(?=["“‘«(\[]?[A-Z0-9¿¡])/);const out=[];
+  for(let p of parts){p=p.trim();const nw=p.split(' ').length;if(nw<3||!/[A-Za-z]{2}/.test(p))continue;
+    if(nw<=24){out.push(p);continue}
+    const bits=p.split(/(?<=[,;:])\s+/);let acc='';
+    for(const b of bits){acc=acc?acc+' '+b:b;if(acc.split(' ').length>=10){out.push(acc);acc=''}}
+    if(acc){if(acc.split(' ').length<5&&out.length)out[out.length-1]+=' '+acc;else out.push(acc)}
+  }
+  return out;
+}
+let PR=null;
+const pracState=()=>lsGet('lector-practica',{});
+function pracSave(){if(!PR)return;const st=pracState();st[PR.book]={ch:PR.ch,i:PR.i,t:Date.now()};lsSet('lector-practica',JSON.stringify(st))}
+// frases por párrafo, para no pegar títulos y párrafos entre sí
+async function chSentences(ch){
+  const body=await prepared(ch,B).catch(()=>null);if(!body)return splitSentences(await chText(ch));
+  const SEL='p,h1,h2,h3,h4,h5,h6,li,blockquote,dd,dt,td,pre,div';
+  const blocks=[...body.querySelectorAll(SEL)].filter(el=>!el.querySelector(SEL));
+  if(!blocks.length)return splitSentences(body.textContent);
+  return blocks.flatMap(el=>splitSentences(el.textContent));
+}
+async function loadCh(ch){
+  while(ch<B.spine.length){const ss=await chSentences(ch);if(ss.length)return {ch,ss};ch++}
+  return null;
+}
+async function startPractice(){
+  if(!B){toast('Abre un libro para practicar');return}
+  const saved=pracState()[B.id];let ch=cur,i=0;
+  if(saved&&saved.ch===cur)i=saved.i;
+  else{const txt=(await chText(cur)).replace(/\s+/g,' ');const ss=await chSentences(cur);const target=posFrac()*txt.length;let off=0;
+    for(let k=0;k<ss.length;k++){const at=txt.indexOf(ss[k].slice(0,30),off);if(at>=0)off=at;if(off>=target){i=k;break}i=k}}
+  const c=await loadCh(ch);if(!c){toast('No encontré frases para practicar en esta parte del libro');return}
+  if(c.ch!==ch)i=0;
+  PR={book:B.id,ch:c.ch,ss:c.ss,i:Math.min(i,c.ss.length-1),step:1,es:'',done:0};
+  $('#prac').hidden=false;document.body.style.overflow='hidden';drawPrac();
+}
+function closePractice(){pracSave();$('#prac').hidden=true;document.body.style.overflow='';PR=null}
+async function nextSentence(){
+  if(!PR)return;PR.i++;
+  if(PR.i>=PR.ss.length){const c=await loadCh(PR.ch+1);if(!c){$('#pracBody').innerHTML=`<div class="scard" style="margin-top:30px"><span class="ic ok">${IC.check}</span><div><b>¡Terminaste el libro!</b><span>Practicaste ${PR.done} ${PR.done===1?'frase':'frases'} en esta sesión.</span></div></div><button class="btn full" id="pracEnd">Listo</button>`;$('#pracEnd').onclick=closePractice;return}
+    PR.ch=c.ch;PR.ss=c.ss;PR.i=0}
+  PR.step=1;PR.es='';pracSave();drawPrac();
+}
+const STEPN=['Leer en voz alta','Interpretar','Decir en inglés'];
+function drawPrac(res){
+  const s=PR.ss[PR.i],st=PR.step;
+  $('#pracInfo').textContent=`${meta?.title||''} · Sección ${PR.ch+1} · frase ${PR.i+1} de ${PR.ss.length}`;
+  const steps=`<div class="psteps">${STEPN.map((n,k)=>`<span class="${k+1<st||st===4&&k===2?'done':k+1===st?'on':''}">${k+1}. ${n}</span>`).join('')}</div>`;
+  let h=steps;
+  if(st===1){
+    h+=`<div class="pask">Léela en voz alta con el micrófono de tu teclado</div>
+    <div class="psent" id="pSent">${res?diffOrigHtml(res):esc(s)}</div>
+    ${res&&!res.perfect?`<div class="pyou">Se escribió: ${diffYouHtml(res)}</div><div class="pres bad">${res.hit} de ${res.total} palabras · vuelve a intentarlo o sigue</div>`:''}
+    <textarea id="pIn" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Toca 🎤 en tu teclado y lee la frase"></textarea>
+    <div class="pbtns"><button class="btn" data-pchk>Comprobar</button>${res&&!res.perfect?'<button class="btn alt" data-pgo="2">Seguir</button>':''}</div>`;
+  }else if(st===2){
+    h+=`<div class="pask">¿Qué dice? Escríbelo en español</div>
+    <div class="psent" id="pPeek" hidden>${esc(s)}</div>
+    <textarea id="pIn" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" placeholder="Tu interpretación en español"></textarea>
+    <div class="pbtns"><button class="btn" data-pdone2>Listo</button></div>
+    <button class="plink" data-ppeek>Ver la frase otra vez</button>`;
+  }else if(st===3){
+    h+=`<div class="pask">Ahora dila en inglés a partir de tu interpretación</div>
+    <div class="psent es">${esc(PR.es)}</div>
+    <textarea id="pIn" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Toca 🎤 en tu teclado y dila en inglés"></textarea>
+    <div class="pbtns"><button class="btn" data-pchk>Comprobar</button></div>`;
+  }else{
+    const pct=Math.round(res.hit/Math.max(1,res.total)*100);
+    h+=`<div class="pres ${res.perfect?'good':'bad'}">${res.perfect?'¡Perfecta!':`${pct}% · ${res.hit} de ${res.total} palabras${res.extra?` · ${res.extra} de más`:''}`}</div>
+    <div class="porig"><small>Tu interpretación</small>${esc(PR.es)}</div>
+    <div class="porig"><small>Frase original</small><span class="psent" style="font-size:inherit;padding:0;text-align:left">${diffOrigHtml(res)}</span></div>
+    ${res.perfect?'':`<div class="porig"><small>Lo que dijiste</small><span class="pyou" style="text-align:left">${diffYouHtml(res)}</span></div>`}
+    <div class="pbtns"><button class="btn alt" data-pagain>Repetir frase</button><button class="btn" data-pnext>Siguiente frase</button></div>`;
+  }
+  $('#pracBody').innerHTML=h;
+  const inp=$('#pIn');if(inp){inp.focus();inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();($('#pracBody [data-pchk]')||$('#pracBody [data-pdone2]'))?.click()}})}
+}
+function pracCheck(){
+  const v=($('#pIn')?.value||'').trim();if(!v){$('#pIn')?.focus();return}
+  const d=wordDiff(PR.ss[PR.i],v);
+  if(PR.step===1){if(d.perfect){PR.step=2;drawPrac();toast('¡Bien leída!')}else{drawPrac(d);const i=$('#pIn');i.value=v}}
+  else{PR.step=4;PR.done++;drawPrac(d)}
+}
+$('#pracClose').onclick=closePractice;
+$('#pracSkip').onclick=()=>nextSentence();
+$('#pracBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!PR)return;
+  if('pchk' in b.dataset){pracCheck();return}
+  if(b.dataset.pgo){PR.step=+b.dataset.pgo;drawPrac();return}
+  if('pdone2' in b.dataset){const v=($('#pIn')?.value||'').trim();if(!v){$('#pIn').focus();return}PR.es=v;PR.step=3;drawPrac();return}
+  if('ppeek' in b.dataset){const p=$('#pPeek');p.hidden=!p.hidden;b.textContent=p.hidden?'Ver la frase otra vez':'Ocultar la frase';return}
+  if('pagain' in b.dataset){PR.step=1;PR.es='';drawPrac();return}
+  if('pnext' in b.dataset){nextSentence();return}
+});
+$('#bPrac').onclick=()=>startPractice();
+async function pracFromLib(){
+  if(B){startPractice();return}
+  const all=(await S.all('books').catch(()=>[])).filter(b=>b.opened).sort((a,b)=>b.opened-a.opened);
+  if(!all.length){toast('Abre un libro en inglés y toca 🎤 arriba para practicar');return}
+  await openBook(all[0].id);if(B)startPractice();
+}
 /* ---------- inicio ---------- */
 (async()=>{
   if(typeof JSZip==='undefined'){toast('No se pudo cargar el lector de EPUB. Revisa la conexión.')}
