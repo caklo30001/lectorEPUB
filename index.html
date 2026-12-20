@@ -284,6 +284,11 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .pres{text-align:center;font-weight:700;font-size:15px}.pres.good{color:#1f9d6b}.pres.bad{color:#c2410c}
 .plink{background:none;color:var(--mute);font-size:14px;text-decoration:underline;min-height:40px;align-self:center}
 .porig{background:var(--card);border-radius:14px;padding:12px 14px;font:17px/1.45 Literata,Georgia,serif}
+.psrow{display:flex;align-items:flex-start;justify-content:center;gap:8px}.psrow .psent{flex:0 1 auto}
+.pspk{flex:none;width:38px;min-width:38px;max-width:38px;height:38px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;background:rgb(47 111 237/.14);color:#2f6fed;margin-top:6px}
+.pspk .i{width:20px;height:20px}.pspk.on{background:#2f6fed;color:#fff}
+.pspk.sm{width:30px;min-width:30px;max-width:30px;height:30px;margin:0}.pspk.sm .i{width:16px;height:16px}
+.porig small.psm{display:flex;align-items:center;justify-content:space-between}
 .porig small{display:block;font:600 12px var(--ui);color:var(--mute);margin-bottom:4px}
 </style>
 <div class="ptop"><button id="pracClose" aria-label="Cerrar práctica"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span class="pt" id="pracInfo"></span><button id="pracSkip" aria-label="Saltar frase"><svg class="i" viewBox="0 0 24 24"><path d="M6 5l8 7-8 7zM17 5v14"/></svg></button></div>
@@ -1368,7 +1373,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.19-a';
+const APP_V='2026.12.20-a';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
@@ -2228,7 +2233,7 @@ function pickVoice(lang){
 function sayLang(text,lang,rate){
   if(!('speechSynthesis' in window)||!text)return;const v=pickVoice(lang);
   speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(endText(text));
-  u.lang=v?v.lang.replace('_','-'):(lang==='es'?'es-US':'en-US');if(v)u.voice=v;u.rate=rate||.95;speechSynthesis.speak(u);
+  u.lang=v?v.lang.replace('_','-'):(lang==='es'?'es-US':'en-US');if(v)u.voice=v;u.rate=rate||.95;speechSynthesis.speak(u);return u;
 }
 function nextCard(){
   if(!RV)return;const c=RV.queue.shift();
@@ -2369,7 +2374,7 @@ async function startPractice(){
   PR={book:B.id,ch:c.ch,ss:c.ss,i:Math.min(i,c.ss.length-1),step:1,es:'',done:0};
   $('#prac').hidden=false;document.body.style.overflow='hidden';drawPrac();
 }
-function closePractice(){pracSave();$('#prac').hidden=true;document.body.style.overflow='';PR=null}
+function closePractice(){try{speechSynthesis.cancel()}catch(e){}pracSave();$('#prac').hidden=true;document.body.style.overflow='';PR=null}
 async function nextSentence(){
   if(!PR)return;PR.i++;
   if(PR.i>=PR.ss.length){const c=await loadCh(PR.ch+1);if(!c){$('#pracBody').innerHTML=`<div class="scard" style="margin-top:30px"><span class="ic ok">${IC.check}</span><div><b>¡Terminaste el libro!</b><span>Practicaste ${PR.done} ${PR.done===1?'frase':'frases'} en esta sesión.</span></div></div><button class="btn full" id="pracEnd">Listo</button>`;$('#pracEnd').onclick=closePractice;return}
@@ -2384,7 +2389,7 @@ function drawPrac(res){
   let h=steps;
   if(st===1){
     h+=`<div class="pask">Léela en voz alta con el micrófono de tu teclado</div>
-    <div class="psent" id="pSent">${res?diffOrigHtml(res):esc(s)}</div>
+    <div class="psrow"><div class="psent" id="pSent">${res?diffOrigHtml(res):esc(s)}</div><button class="pspk" data-pspk aria-label="Escuchar la frase"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button></div>
     ${res&&!res.perfect?`<div class="pyou">Se escribió: ${diffYouHtml(res)}</div><div class="pres bad">${res.hit} de ${res.total} palabras · vuelve a intentarlo o sigue</div>`:''}
     <textarea id="pIn" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Toca 🎤 en tu teclado y lee la frase"></textarea>
     <div class="pbtns"><button class="btn" data-pchk>Comprobar</button>${res&&!res.perfect?'<button class="btn alt" data-pgo="2">Seguir</button>':''}</div>`;
@@ -2403,7 +2408,7 @@ function drawPrac(res){
     const pct=Math.round(res.hit/Math.max(1,res.total)*100);
     h+=`<div class="pres ${res.perfect?'good':'bad'}">${res.perfect?'¡Perfecta!':`${pct}% · ${res.hit} de ${res.total} palabras${res.extra?` · ${res.extra} de más`:''}`}</div>
     <div class="porig"><small>Tu interpretación</small>${esc(PR.es)}</div>
-    <div class="porig"><small>Frase original</small><span class="psent" style="font-size:inherit;padding:0;text-align:left">${diffOrigHtml(res)}</span></div>
+    <div class="porig"><small class="psm"><span>Frase original</span><button class="pspk sm" data-pspk aria-label="Escuchar la frase"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button></small><span class="psent" style="font-size:inherit;padding:0;text-align:left">${diffOrigHtml(res)}</span></div>
     ${res.perfect?'':`<div class="porig"><small>Lo que dijiste</small><span class="pyou" style="text-align:left">${diffYouHtml(res)}</span></div>`}
     <div class="pbtns"><button class="btn alt" data-pagain>Repetir frase</button><button class="btn" data-pnext>Siguiente frase</button></div>`;
   }
@@ -2419,6 +2424,10 @@ function pracCheck(){
 $('#pracClose').onclick=closePractice;
 $('#pracSkip').onclick=()=>nextSentence();
 $('#pracBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!PR)return;
+  if('pspk' in b.dataset){
+    if(b.classList.contains('on')){try{speechSynthesis.cancel()}catch(e){}b.classList.remove('on');return}
+    document.querySelectorAll('#pracBody .pspk.on').forEach(x=>x.classList.remove('on'));
+    const u=sayLang(PR.ss[PR.i],'en');if(u){b.classList.add('on');const off=()=>b.classList.remove('on');u.onend=off;u.onerror=off}return}
   if('pchk' in b.dataset){pracCheck();return}
   if(b.dataset.pgo){PR.step=+b.dataset.pgo;drawPrac();return}
   if('pdone2' in b.dataset){const v=($('#pIn')?.value||'').trim();if(!v){$('#pIn').focus();return}PR.es=v;PR.step=3;drawPrac();return}
