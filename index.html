@@ -379,6 +379,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
   <div class="row2">
   <button data-a="dict"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M6 5c.5 3 2.5 5.5 5 7M11 5c-.5 3-3 6-6 8M13 21l4-10 4 10M14.5 17.5h5"/></svg>Diccionario</button>
   <button data-a="gtr"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/></svg>Google</button>
+  <button data-a="note"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4M8.5 12h7M8.5 16h5"/></svg>Nota</button>
   <button data-a="copy"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Copiar</button>
   <button data-a="share"><svg class="i" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>Compartir</button>
   </div>
@@ -392,7 +393,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .sh{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sh h3{margin:0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tabs{display:flex;gap:4px;background:var(--card);border-radius:12px;padding:4px;margin:8px 0 6px}
-.tabs button{flex:1;min-height:38px;font-size:14px;font-weight:600;color:var(--mute);border-radius:9px}
+.tabs button{flex:1;min-width:0;padding:0 2px;min-height:38px;font-size:12.5px;white-space:nowrap;font-weight:600;color:var(--mute);border-radius:9px}
 .tabs .on{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.12)}
 .it{display:flex!important;justify-content:flex-start!important;width:100%;text-align:left;padding:10px 8px;border-radius:0!important;border-bottom:1px solid var(--line)!important;font-size:15px;line-height:1.35}
 .it[aria-current]{color:var(--acc);font-weight:600}
@@ -824,8 +825,10 @@ $('#hlbar').addEventListener('click',async e=>{
   if(b.dataset.a==='share'){const t=s.text.replace(/\s+/g,' ').trim();try{await navigator.share({text:t})}catch(err){if(err.name!=='AbortError'){try{await navigator.clipboard.writeText(t);toast('Texto copiado')}catch(e2){toast('No se pudo compartir')}}}clearSel();return}
   if(b.dataset.a==='copy'){try{await navigator.clipboard.writeText(s.text);toast('Texto copiado')}catch(err){toast('No se pudo copiar')}clearSel();return}
   clearSel();getSelection().removeAllRanges();
-  const n={id:uid(),book:B.id,type:'hl',ch:cur,s:s.s,e:s.e,text:s.text.replace(/\s+/g,' ').trim().slice(0,800),color:b.dataset.c,note:'',frac:posFrac(),t:Date.now()};
+  const asNote=b.dataset.a==='note';
+  const n={id:uid(),book:B.id,type:'hl',ch:cur,s:s.s,e:s.e,text:s.text.replace(/\s+/g,' ').trim().slice(0,800),color:asNote?'y':b.dataset.c,note:'',frac:posFrac(),t:Date.now()};
   notes.push(n);paintHl(n);await putNote(n);
+  if(asNote){sheetHl(n.id,true);return}
   toast('Subrayado guardado');
 });
 
@@ -858,7 +861,7 @@ scrim.onclick=closeSheet;
 const head=t=>`<div class="grab"></div><div class="sh"><h3>${esc(t)}</h3><button data-x aria-label="Cerrar">${IC.close}</button></div>`;
 
 function sheetToc(tab){
-  const T=[['toc','Índice'],['bm','Marcadores'],['hl','Subrayados'],['pw','Palabras']];
+  const T=[['toc','Índice'],['bm','Marcas'],['hl','Subrayados'],['nt','Notas'],['pw','Palabras']];
   let body='';
   const sorted=t=>notes.filter(n=>n.type===t).sort((a,b)=>a.ch-b.ch||(a.s??a.frac)-(b.s??b.frac));
   if(tab==='toc')body=B.toc.length?B.toc.map((t,j)=>`<button class="it" data-toc="${j}" style="padding-left:${8+t.depth*18}px"${t.idx===cur?' aria-current="true"':''}>${esc(t.label||'Sin título')}</button>`).join(''):
@@ -866,6 +869,13 @@ function sheetToc(tab){
   if(tab==='bm'){const L=sorted('bm');const here=bmHere();body=`<button class="btn ${here?'alt':''}" data-markhere style="width:100%;margin:6px 0 8px">${here?'Quitar el marcador de esta página':'Marcar esta página'}</button>`+(L.length?L.map(n=>`<div class="nrow"><button class="it" data-goto="${n.id}"><span class="q">${esc(n.text)}</span><span class="s">${esc(B.labels[n.ch]||'')} · ${Math.round((n.pct||pct(n.ch,n.frac))*100)} %</span></button><button data-del="${n.id}" aria-label="Quitar marcador">${IC.trash}</button></div>`).join(''):'<p class="small">Aún no hay marcadores. Usa el botón de arriba o el icono de la cinta en la barra superior.</p>')}
   if(tab==='pw'){const L=sorted('word');body=L.length?L.map(n=>`<div class="nrow"><button class="it" data-wopen="${n.id}"><span class="q"><b>${esc(n.word)}</b>${n.ipa?` <span style="color:var(--mute)">/${esc(n.ipa)}/</span>`:''}</span><span class="n">${esc(n.es||'')}</span>${n.ctx?`<span class="s">${esc(n.ctx.slice(0,110))}</span>`:''}</button><button data-sayw="${esc(n.word)}" aria-label="Escuchar">${SPK}</button><button data-del="${n.id}" aria-label="Quitar palabra">${IC.trash}</button></div>`).join(''):'<p class="small">Aún no guardaste palabras. Selecciona una palabra en inglés, toca «Traducir» y luego «Guardar en Mis palabras».</p>'}
   if(tab==='hl'){const L=sorted('hl');body=L.length?L.map(n=>`<div class="nrow"><button class="it" data-goto="${n.id}"><span class="q"><i class="sw2" style="background:${HLC[n.color]||HLC.y}"></i>${esc(n.text)}</span>${n.note?`<span class="n">${esc(n.note)}</span>`:''}<span class="s">${esc(B.labels[n.ch]||'')}</span></button><button data-del="${n.id}" aria-label="Eliminar subrayado">${IC.trash}</button></div>`).join(''):'<p class="small">Aún no hay subrayados. Mantén pulsado sobre el texto, ajusta la selección y elige un color.</p>'}
+  if(tab==='nt'){
+    const L=notes.filter(n=>n.type==='pn'||n.type==='hl'&&n.note).sort((a,b)=>a.ch-b.ch||(a.frac||0)-(b.frac||0));const G=notes.filter(n=>n.type==='bn').sort((a,b)=>b.created-a.created);
+    body=`<div class="acts2" style="margin:6px 0 8px"><button class="btn" data-pnote>+ Nota en esta página</button><button class="btn alt" data-bnote="${esc(B.id)}">+ Nota general</button></div>`+
+    (L.length||G.length?L.map(n=>`<div class="nrow"><button class="it" data-goto="${n.id}"><span class="n" style="color:var(--ink)">${esc(n.type==='hl'?n.note:n.text)}</span><span class="s">${n.type==='hl'?'«'+esc(n.text.slice(0,90))+'»':esc((n.snip||'').slice(0,90))}${B.labels[n.ch]?' · '+esc(B.labels[n.ch]):''}</span></button><button data-${n.type==='hl'?'edhl':'edpn'}="${n.id}" aria-label="Editar nota">${IC.edit}</button></div>`).join('')+
+      (G.length?`<p class="sec">Notas generales del libro</p>`+G.map(n=>`<div class="nrow"><button class="it" data-edbn="${n.id}"><span class="n" style="color:var(--ink)">${esc(n.text)}</span><span class="s">${new Date(n.created).toLocaleDateString('es-CO',{day:'numeric',month:'short'})}</span></button></div>`).join(''):'')
+    :'<p class="small" style="text-align:center;margin:14px 0">Aún no tienes notas. También puedes seleccionar un texto y tocar <b>Nota</b>.</p>');
+  }
   openSheet('toc:'+tab,head(meta.title)+`<div class="tabs">${T.map(([k,l])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${l}</button>`).join('')}</div><div class="list">${body}</div>`);
   sheet.querySelector('[aria-current]')?.scrollIntoView({block:'center'});
 }
@@ -911,14 +921,26 @@ function sheetSet(){
   <p class="foot2">Lector EPUB · versión ${APP_V}</p>`);
 }
 
-function sheetHl(id){
+function sheetHl(id,focus){
   const n=notes.find(x=>x.id===id);if(!n)return;
-  openSheet('hl',head('Subrayado')+`<p class="quote">${esc(n.text)}</p>
+  openSheet('hl',head(focus||n.note?'Nota':'Subrayado')+`<p class="quote">${esc(n.text)}</p>
   <div class="seg" style="margin:6px 0">${Object.entries(HLC).map(([k,c])=>`<button class="sw${n.color===k?' on':''}" data-hlc="${k}" data-id="${id}" style="background:${c};width:40px;height:40px" aria-label="Color"></button>`).join('')}</div>
-  <textarea id="hlNote" placeholder="Añade una nota (opcional)">${esc(n.note||'')}</textarea>
+  <textarea id="hlNote" placeholder="Escribe tu nota">${esc(n.note||'')}</textarea>
   <div class="acts2"><button class="btn" data-savehl="${id}">Guardar nota</button><button class="btn alt danger" data-delhl="${id}">${IC.trash}Eliminar</button></div>`);
+  if(focus)setTimeout(()=>$('#hlNote')?.focus(),250);
 }
 
+// notas de página (en el lector) y notas generales (en la ficha del libro)
+async function bookNotes(bid){return (B&&B.id===bid)?notes:(await S.all('notes').catch(()=>[])).filter(n=>n.book===bid)}
+async function sheetNoteEdit(kind,bid,id){
+  const L=await bookNotes(bid);const n=id?L.find(x=>x.id===id):null;if(id&&!n)return;
+  const ctx=kind==='pn'?(n?n.snip:pageSnippet()):'';
+  openSheet('note',head(kind==='pn'?'Nota de esta página':'Nota del libro')+(ctx?`<p class="quote">${esc(String(ctx).slice(0,160))}</p>`:'')+
+  `<textarea id="noteTx" placeholder="Escribe tu nota" style="min-height:140px">${esc(n?.text||'')}</textarea>
+  <div class="acts2"><button class="btn" data-notesave="${kind}|${esc(bid)}|${esc(id||'')}">Guardar</button>${n?`<button class="btn alt danger" data-notedel="${kind}|${esc(bid)}|${esc(id)}">${IC.trash}Eliminar</button>`:`<button class="btn alt" data-noteback="${kind}|${esc(bid)}">Cancelar</button>`}</div>`);
+  setTimeout(()=>$('#noteTx')?.focus(),250);
+}
+async function noteBack(kind,bid){if(kind==='pn'||B&&B.id===bid&&!!reader.classList.contains('on'))sheetToc('nt');else sheetBook(bid)}
 async function delNote(id){const n=notes.find(x=>x.id===id);if(!n)return;notes=notes.filter(x=>x!==n);if(n.type==='hl'&&n.ch===cur)unwrap(id);await rmNote(id);updateInfo()}
 
 sheet.addEventListener('change',e=>{if(e.target.id==='optTgl'){set.opt=e.target.checked?'on':'off';saveSet();toast(e.target.checked?'Los libros nuevos se optimizarán al subirlos':'Los libros se subirán tal cual')}});
@@ -940,6 +962,18 @@ sheet.addEventListener('click',async e=>{
   if(d.set){let v=d.v;if(d.set==='lh')v=+v;const f0=B?posFrac():0;set[d.set]=v;saveSet();applySet();if(d.set==='mode'){relayout(f0);sheetSet();return}
     if(d.set==='font'&&document.fonts)document.fonts.load(`16px "${v}"`).then(relayout,relayout);else relayout();sheetSet();return}
   if(d.hlc){const n=notes.find(x=>x.id===d.id);if(!n)return;n.color=d.hlc;col.querySelectorAll(`mark[data-id="${n.id}"]`).forEach(m=>m.dataset.c=n.color);await putNote(n);sheetHl(n.id);return}
+  if('pnote' in d){sheetNoteEdit('pn',B.id);return}
+  if(d.bnote){sheetNoteEdit('bn',d.bnote);return}
+  if(d.edpn){sheetNoteEdit('pn',B.id,d.edpn);return}
+  if(d.edbn){const bid=B&&!!reader.classList.contains('on')?B.id:d.book;sheetNoteEdit('bn',bid||d.book,d.edbn);return}
+  if(d.edhl){sheetHl(d.edhl,true);return}
+  if(d.noteback){const [k,bid]=d.noteback.split('|');noteBack(k,bid);return}
+  if(d.notesave){const [k,bid,id]=d.notesave.split('|');const tx=($('#noteTx')?.value||'').trim();if(!tx){$('#noteTx').focus();return}
+    const L=await bookNotes(bid);let n=id?L.find(x=>x.id===id):null;
+    if(n){n.text=tx}else{n={id:uid(),book:bid,type:k,text:tx,created:Date.now()};if(k==='pn')Object.assign(n,{ch:cur,frac:posFrac(),snip:pageSnippet(),pct:curPct()});if(B&&B.id===bid)notes.push(n)}
+    await putNote(n);toast('Nota guardada');noteBack(k,bid);return}
+  if(d.notedel){const [k,bid,id]=d.notedel.split('|');if(B&&B.id===bid)notes=notes.filter(x=>x.id!==id);await rmNote(id);toast('Nota eliminada');noteBack(k,bid);return}
+  if(d.opennote){const [bid,id]=d.opennote.split('|');closeSheet();const n=(await bookNotes(bid)).find(x=>x.id===id);await openBook(bid);if(B&&n)n.type==='hl'?openChapter(n.ch,{hl:n.id}):openChapter(n.ch,{frac:n.frac});return}
   if(d.savehl){const n=notes.find(x=>x.id===d.savehl);if(!n)return;n.note=$('#hlNote').value.trim();col.querySelectorAll(`mark[data-id="${n.id}"]`).forEach(m=>m.classList.toggle('note',!!n.note));await putNote(n);closeSheet();toast('Nota guardada');return}
   if(d.delhl){await delNote(d.delhl);closeSheet();toast('Subrayado eliminado');return}
   if(d.askdel){sheetAskDel(d.askdel);return}
@@ -1087,9 +1121,19 @@ async function sheetBook(id){
   ${b.driveId&&!b.broken&&(isLocal(b)||b.src||canDir())?row(`data-freephone="${esc(id)}"`,IC.phone,'Eliminar del celular','Borra la copia de la app y el archivo original para liberar espacio. El libro sigue en Drive.'):''}
   ${!isLocal(b)&&b.driveId&&!b.broken?row(`data-dl="${esc(id)}"`,IC.down,'Descargar para leer sin conexión',''):''}
   ${!b.driveId&&!b.broken&&driveOn()?'<p class="small" style="margin:4px 0 0">Podrás eliminarlo del celular cuando esté guardado en Drive.</p>':''}`:''}
+  ${await bookNotesHtml(id)}
   <p class="sec">Más</p>
   ${row(`data-editbook="${esc(id)}"`,IC.edit,'Editar título y autor','')}
   ${row(`data-askdel="${esc(id)}"`,IC.trash,'Eliminar de la biblioteca','','red')}`);
+}
+async function bookNotesHtml(id){
+  const L=(await S.all('notes').catch(()=>[])).filter(n=>n.book===id&&(n.type==='bn'||n.type==='pn'||n.type==='hl'&&n.note));
+  const G=L.filter(n=>n.type==='bn').sort((a,b)=>b.created-a.created),I=L.filter(n=>n.type!=='bn').sort((a,b)=>a.ch-b.ch||(a.frac||0)-(b.frac||0));
+  const fecha=t=>t?new Date(t).toLocaleDateString('es-CO',{day:'numeric',month:'short'}):'';
+  return `<p class="sec">Notas${L.length?` (${L.length})`:''}</p>
+  ${G.map(n=>`<div class="nrow"><button class="it" data-edbn="${n.id}" data-book="${esc(id)}"><span class="n" style="color:var(--ink)">${esc(n.text)}</span><span class="s">Nota general · ${fecha(n.created)}</span></button></div>`).join('')}
+  ${I.map(n=>`<div class="nrow"><button class="it" data-opennote="${esc(id)}|${n.id}"><span class="n" style="color:var(--ink)">${esc(n.type==='hl'?n.note:n.text)}</span><span class="s">${n.type==='hl'?'«'+esc(n.text.slice(0,80))+'»':'En la página'+(n.pct!=null?' · '+Math.round(n.pct*100)+' %':'')}</span></button></div>`).join('')}
+  <button class="btn alt full" data-bnote="${esc(id)}" style="margin-top:6px">+ Agregar nota al libro</button>`;
 }
 async function sheetAskDel(id){
   const b=await S.get('books',id);if(!b)return;
@@ -1324,7 +1368,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.17-a';
+const APP_V='2026.12.19-a';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
