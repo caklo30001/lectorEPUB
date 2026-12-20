@@ -1399,7 +1399,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.20-c';
+const APP_V='2026.12.20-d';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
@@ -2496,9 +2496,11 @@ function drawPrac(){
     <div class="psrow"><div class="psent" id="pSent">${esc(s)}</div><button class="pspk" data-pspk aria-label="Escuchar la frase">${VOLSVG}</button></div>${vzHtml()}`;
   }else if(st===2){
     h+=`<div class="vz-title">Interpreta</div><div class="pask">¿Qué dice? Escríbelo en español</div>
-    <div class="psrow"><div class="psent" id="pSent">${esc(s)}</div><button class="pspk" data-pspk aria-label="Escuchar la frase">${VOLSVG}</button></div>
+    <div class="psrow"><button class="pspk" data-pspk aria-label="Escuchar la frase" style="margin-top:0">${VOLSVG}</button></div>
+    <div class="psent" id="pPeek" hidden>${esc(s)}</div>
     <textarea id="pEs" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" placeholder="Tu interpretación en español"></textarea>
-    <div class="pbtns"><button class="btn" data-pdone2>Listo</button></div>`;
+    <div class="pbtns"><button class="btn" data-pdone2>Listo</button></div>
+    <button class="plink" data-ppeek>Ver la frase otra vez</button>`;
   }else if(st===3){
     h+=`<div class="vz-title">Dilo en inglés</div><div class="vz-estext">${esc(PR.es)}</div>${vzHtml()}`;
   }else{
