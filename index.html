@@ -278,10 +278,36 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .psent.es{font-style:italic}
 .psent .ok{color:#1f9d6b}.psent .miss{color:#d92d20;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
 .pyou{font-size:15px;color:var(--mute);text-align:center}.pyou .extra{color:#d92d20;text-decoration:line-through}
-#pIn{width:100%;min-height:96px;font:18px/1.45 var(--ui);padding:12px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);resize:vertical}
-#pIn:focus{outline:none;border-color:var(--acc)}
 .pbtns{display:flex;gap:8px;flex-wrap:wrap}.pbtns .btn{flex:1}
 .pres{text-align:center;font-weight:700;font-size:15px}.pres.good{color:#1f9d6b}.pres.bad{color:#c2410c}
+.vz-title{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);text-align:center;margin:2px 0 -4px}
+.vz-estext{font:italic 20px/1.45 Literata,Georgia,serif;text-align:center;padding:4px 2px}
+.vz-btn{display:block;width:100%;max-width:420px;margin:0 auto;padding:14px;font-size:18px;font-weight:600;border:0;border-radius:14px;color:#fff;min-height:52px}
+.vz-btn[disabled]{opacity:.5}
+.vz-mic{background:#e11d74;font-size:20px;padding:18px}
+.vz-small{background:#64748b;font-size:16px;padding:11px;margin-bottom:8px}
+.vz-ready{background:#0ea5a4}
+.vz-help{font-size:14px;color:var(--mute);text-align:center;max-width:420px;margin:-4px auto 0}
+.vz-input{position:relative;width:70%;max-width:300px;height:34px;margin:0 auto;display:block;opacity:.01;border:0;outline:none;color:transparent;caret-color:transparent;background:transparent;font-size:16px}
+.vz-input.on{opacity:1;border-bottom:2px dashed #e11d74}
+.vz-input::selection{background:transparent}
+.vz-res{font-size:56px;min-height:64px;line-height:64px;text-align:center}
+.vz-res.vz-listen{font-size:36px;opacity:.5}.vz-res.vz-badx{font-size:34px}
+.vz-diff{font-size:21px;line-height:1.7;text-align:center;max-width:520px;margin:0 auto}
+.vz-diff span{padding:1px 4px;border-radius:6px}
+.vz-bad{color:#b91c1c;background:rgb(239 68 68/.15);font-weight:700}
+.vz-miss{color:#b91c1c;font-weight:700}
+.vz-extra{color:#b45309;text-decoration:line-through}
+.vz-hint{color:#b45309;font-weight:700}
+.vz-diff span.vz-line,.vz-key span.vz-line{display:inline-block;height:5px;padding:0;border-radius:3px;background:#10b981;vertical-align:middle;margin:0 2px}
+.vz-key{font-size:12px;color:var(--mute);margin-top:4px}.vz-key span{padding:0 2px}
+.vz-tries{font-size:15px;color:var(--mute);text-align:center;min-height:20px}
+.vz-log{max-width:520px;margin:4px 0;font-size:16px}
+.vz-log-t{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin-bottom:4px}
+.vz-log ol{margin:0;padding-left:22px}.vz-log li{margin:3px 0}.vz-log li.bad{color:#b91c1c}.vz-log li.ok{color:#047857}
+@media (prefers-color-scheme:dark){.vz-bad,.vz-miss,.vz-log li.bad{color:#fca5a5}.vz-extra,.vz-hint{color:#fcd34d}.vz-log li.ok{color:#6ee7b7}}
+#pEs{width:100%;min-height:96px;font:18px/1.45 var(--ui);padding:12px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);resize:vertical}
+#pEs:focus{outline:none;border-color:var(--acc)}
 .plink{background:none;color:var(--mute);font-size:14px;text-decoration:underline;min-height:40px;align-self:center}
 .porig{background:var(--card);border-radius:14px;padding:12px 14px;font:17px/1.45 Literata,Georgia,serif}
 .psrow{display:flex;align-items:flex-start;justify-content:center;gap:8px}.psrow .psent{flex:0 1 auto}
@@ -1373,7 +1399,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.20-a';
+const APP_V='2026.12.20-b';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
@@ -2382,58 +2408,131 @@ async function nextSentence(){
   PR.step=1;PR.es='';pracSave();drawPrac();
 }
 const STEPN=['Leer en voz alta','Interpretar','Decir en inglés'];
-function drawPrac(res){
+/* --- recepción por voz, igual que las tarjetas de Anki: 🎤 Responder, revisión sola tras el silencio, ✅/❌ y pistas --- */
+const VZ={waitFull:1200,waitPartial:3500,hintAfter:3,revealAfter:5};
+const VZCONTR=[[/\bcan't\b/g,'can not'],[/\bcannot\b/g,'can not'],[/\bwon't\b/g,'will not'],[/\bshan't\b/g,'shall not'],[/\bain't\b/g,'is not'],[/\blet's\b/g,'let us'],
+  [/n't\b/g,' not'],[/'re\b/g,' are'],[/'ve\b/g,' have'],[/'ll\b/g,' will'],[/'d\b/g,' would'],[/'m\b/g,' am'],[/'s\b/g,' is'],[/\bokay\b/g,'ok'],[/\bgonna\b/g,'going to'],[/\bwanna\b/g,'want to']];
+function vzNorm(s){
+  s=String(s).toLowerCase().replace(/[’‘´`ʼ]/g,"'");VZCONTR.forEach(c=>{s=s.replace(c[0],c[1])});
+  s=s.replace(/-/g,' ').replace(/[^\p{L}\p{N}' ]+/gu,' ').replace(/'/g,'');
+  return s.replace(/\s+/g,' ').trim().split(' ').map(w=>/^\d+$/.test(w)&&+w<=20?NUMW[+w]:w).join(' ');
+}
+function vzTable(a,b){const D=[];for(let i=0;i<=a.length;i++)D[i]=[i];for(let j=0;j<=b.length;j++)D[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)D[i][j]=Math.min(D[i-1][j]+1,D[i][j-1]+1,D[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return D}
+const vzSplit=s=>s?s.split(' '):[];
+function vzDist(said,goal){const a=vzSplit(said),b=vzSplit(goal);return vzTable(a,b)[a.length][b.length]}
+// verde = bien (sin mostrar la palabra), rojo = mal, ___ = faltó, tachado = sobró, naranja = pista
+function vzDiff(said,goal,rev){
+  const a=vzSplit(said),b=vzSplit(goal),D=vzTable(a,b),out=[];let i=a.length,j=b.length;
+  while(i>0||j>0){
+    if(i>0&&j>0&&a[i-1]===b[j-1]&&D[i][j]===D[i-1][j-1]){out.push(`<span class="vz-line" style="width:${(0.55*a[i-1].length+0.3).toFixed(2)}em"></span>`);i--;j--}
+    else if(j>0&&D[i][j]===D[i][j-1]+1){out.push(rev.includes(j-1)?`<b class="vz-hint">${esc(b[j-1])}</b>`:'<span class="vz-miss">___</span>');j--}
+    else if(i>0&&j>0&&D[i][j]===D[i-1][j-1]+1){out.push(rev.includes(j-1)?`<b class="vz-hint">${esc(b[j-1])}</b>`:`<span class="vz-bad">${esc(a[i-1])}</span>`);i--;j--}
+    else{out.push(`<span class="vz-extra">${esc(a[i-1])}</span>`);i--}
+  }
+  return out.reverse().join(' ')+`<div class="vz-key"><span class="vz-line" style="width:1.6em"></span> bien · <span class="vz-bad">mal</span> · <span class="vz-miss">___</span> faltó · <span class="vz-extra">sobró</span>${rev.length?' · <b class="vz-hint">pista</b>':''}</div>`;
+}
+function vzMatched(said,goal){const a=vzSplit(said),b=vzSplit(goal),D=vzTable(a,b),got=[];let i=a.length,j=b.length;
+  while(i>0&&j>0){if(a[i-1]===b[j-1]&&D[i][j]===D[i-1][j-1]){got.push(j-1);i--;j--}else if(D[i][j]===D[i][j-1]+1)j--;else if(D[i][j]===D[i-1][j-1]+1){i--;j--}else i--}
+  return got}
+function vzNew(){const goal=vzNorm(PR.ss[PR.i]),words=vzSplit(goal).length;
+  return {goal,words,allowed:words>=10?2:words>=4?1:0,fails:0,attempts:[],known:[],rev:[],spk:[],last:'',done:false,revealed:false}}
+const vzLeft=v=>vzSplit(v.goal).map((w,i)=>i).filter(i=>!v.known[i]&&!v.rev.includes(i));
+function vzHtml(){
+  const v=PR.vz;
+  return `<button class="vz-btn vz-mic" data-vzmic>🎤 Responder</button>
+  <div class="vz-help">Toca 🎤 Responder y luego el micrófono de tu teclado. ${PR.step===1?'Lee la frase':'Di la frase'} en inglés. Si el micrófono se corta, tócalo otra vez y sigue: lo que ya dijiste no se borra.</div>
+  <input id="pIn" class="vz-input" type="text" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Respuesta">
+  <div id="vzRes" class="vz-res" aria-live="polite"></div>
+  <div id="vzDiff" class="vz-diff"></div>
+  <button class="vz-btn vz-ready" data-vzready hidden>✔ Ya terminé</button>
+  <div id="vzTries" class="vz-tries">${v.fails?'Intentos fallidos: '+v.fails:''}</div>
+  <div id="vzExtra"></div>`;
+}
+function vzBind(){
+  const inp=$('#pIn');if(!inp)return;let tm=0;const v=PR.vz;
+  inp.addEventListener('input',()=>{if(!PR||v.done)return;clearTimeout(tm);const said=vzNorm(inp.value);if(!said)return;
+    if(said===v.goal)return vzJudge(true);
+    $('#vzRes').className='vz-res vz-listen';$('#vzRes').textContent='…';$('#pracBody [data-vzready]').hidden=false;
+    tm=setTimeout(vzCheck,vzSplit(said).length>=v.words?VZ.waitFull:VZ.waitPartial)});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(tm);vzCheck()}});
+  PR.vzStop=()=>clearTimeout(tm);
+}
+function vzOpen(){const inp=$('#pIn');if(!inp||PR.vz.done)return;inp.value='';inp.classList.add('on');inp.focus();$('#vzRes').className='vz-res vz-listen';$('#vzRes').textContent='…'}
+function vzCheck(){const v=PR.vz;if(!v||v.done)return;const said=vzNorm($('#pIn')?.value||'');if(!said)return;vzJudge(vzDist(said,v.goal)<=v.allowed)}
+function vzJudge(ok){
+  const v=PR.vz,inp=$('#pIn');PR.vzStop?.();$('#pracBody [data-vzready]').hidden=true;
+  const raw=inp.value.trim();v.attempts.push({t:raw,ok});v.last=raw;vzMatched(vzNorm(raw),v.goal).forEach(k=>{v.known[k]=true});
+  if(ok){vzDone(false);return}
+  v.fails++;$('#vzRes').className='vz-res vz-badx';$('#vzRes').textContent='❌';
+  $('#vzDiff').innerHTML=vzDiff(vzNorm(raw),v.goal,v.rev);$('#vzTries').textContent='Intentos fallidos: '+v.fails;
+  vzExtras();setTimeout(()=>{if(PR&&!v.done&&inp.isConnected&&inp.value.trim()===raw)inp.value=''},900);
+}
+function vzExtras(){
+  const v=PR.vz;let h='';
+  if(v.fails>=VZ.hintAfter){const n=vzLeft(v).length,ns=vzLeft(v).filter(i=>!v.spk.includes(i)).length;
+    h+=`<button class="vz-btn vz-small" data-vzhint${n?'':' disabled'}>${n?`💡 Pista (${n} por revelar)`:'💡 Ya viste todas las que fallaste'}</button>`;
+    h+=`<button class="vz-btn vz-small" data-vzhintsay>${ns?`🔈 Pista hablada (${ns} por oír)`:'🔈 Oír de nuevo'}</button>`}
+  if(v.fails>=VZ.revealAfter)h+=`<button class="vz-btn vz-small" data-vzreveal>${PR.step===1?'➜ Seguir':'👁 Ver respuesta'}</button>`;
+  $('#vzExtra').innerHTML=h;
+}
+function vzDone(revealed){
+  const v=PR.vz;v.done=true;v.revealed=revealed;try{$('#pIn')?.blur()}catch(e){}
+  $('#vzRes').className='vz-res '+(revealed?'vz-badx':'vz-good');$('#vzRes').textContent=revealed?'👁':'✅';
+  $('#vzDiff').innerHTML='';$('#vzExtra').innerHTML='';
+  const m=$('#pracBody [data-vzmic]');if(m)m.hidden=true;const hp=$('#pracBody .vz-help');if(hp)hp.hidden=true;const inp=$('#pIn');if(inp)inp.style.display='none';
+  if(PR.step===1){PR.log1=v.attempts;setTimeout(()=>{if(PR&&PR.step===1){PR.step=2;drawPrac()}},revealed?300:900);return}
+  PR.log3=v.attempts;PR.done++;setTimeout(()=>{if(PR&&PR.step===3){PR.step=4;drawPrac()}},revealed?300:700);
+}
+const vzLog=(a,t)=>a&&a.length?`<div class="vz-log"><div class="vz-log-t">${t}</div><ol>${a.map(x=>`<li class="${x.ok?'ok':'bad'}">${x.ok?'✅':'❌'} ${esc(x.t||'(vacío)')}</li>`).join('')}</ol></div>`:'';
+const VOLSVG='<svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+function drawPrac(){
   const s=PR.ss[PR.i],st=PR.step;
   $('#pracInfo').textContent=`${meta?.title||''} · Sección ${PR.ch+1} · frase ${PR.i+1} de ${PR.ss.length}`;
-  const steps=`<div class="psteps">${STEPN.map((n,k)=>`<span class="${k+1<st||st===4&&k===2?'done':k+1===st?'on':''}">${k+1}. ${n}</span>`).join('')}</div>`;
-  let h=steps;
+  let h=`<div class="psteps">${STEPN.map((n,k)=>`<span class="${k+1<st||st===4&&k===2?'done':k+1===st?'on':''}">${k+1}. ${n}</span>`).join('')}</div>`;
+  if(st===1||st===3)PR.vz=vzNew();
   if(st===1){
-    h+=`<div class="pask">Léela en voz alta con el micrófono de tu teclado</div>
-    <div class="psrow"><div class="psent" id="pSent">${res?diffOrigHtml(res):esc(s)}</div><button class="pspk" data-pspk aria-label="Escuchar la frase"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button></div>
-    ${res&&!res.perfect?`<div class="pyou">Se escribió: ${diffYouHtml(res)}</div><div class="pres bad">${res.hit} de ${res.total} palabras · vuelve a intentarlo o sigue</div>`:''}
-    <textarea id="pIn" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Toca 🎤 en tu teclado y lee la frase"></textarea>
-    <div class="pbtns"><button class="btn" data-pchk>Comprobar</button>${res&&!res.perfect?'<button class="btn alt" data-pgo="2">Seguir</button>':''}</div>`;
+    h+=`<div class="vz-title">Léela en voz alta</div>
+    <div class="psrow"><div class="psent" id="pSent">${esc(s)}</div><button class="pspk" data-pspk aria-label="Escuchar la frase">${VOLSVG}</button></div>${vzHtml()}`;
   }else if(st===2){
-    h+=`<div class="pask">¿Qué dice? Escríbelo en español</div>
+    h+=`<div class="vz-title">Interpreta</div><div class="pask">¿Qué dice? Escríbelo en español</div>
     <div class="psent" id="pPeek" hidden>${esc(s)}</div>
-    <textarea id="pIn" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" placeholder="Tu interpretación en español"></textarea>
+    <textarea id="pEs" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" placeholder="Tu interpretación en español"></textarea>
     <div class="pbtns"><button class="btn" data-pdone2>Listo</button></div>
     <button class="plink" data-ppeek>Ver la frase otra vez</button>`;
   }else if(st===3){
-    h+=`<div class="pask">Ahora dila en inglés a partir de tu interpretación</div>
-    <div class="psent es">${esc(PR.es)}</div>
-    <textarea id="pIn" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" spellcheck="false" placeholder="Toca 🎤 en tu teclado y dila en inglés"></textarea>
-    <div class="pbtns"><button class="btn" data-pchk>Comprobar</button></div>`;
+    h+=`<div class="vz-title">Dilo en inglés</div><div class="vz-estext">${esc(PR.es)}</div>${vzHtml()}`;
   }else{
-    const pct=Math.round(res.hit/Math.max(1,res.total)*100);
-    h+=`<div class="pres ${res.perfect?'good':'bad'}">${res.perfect?'¡Perfecta!':`${pct}% · ${res.hit} de ${res.total} palabras${res.extra?` · ${res.extra} de más`:''}`}</div>
+    const v=PR.vz,ok=!v.revealed,d=wordDiff(s,(v.attempts.filter(x=>x.ok).pop()||v.attempts[v.attempts.length-1]||{t:''}).t);
+    h+=`<div class="vz-res ${ok?'vz-good':'vz-badx'}" style="min-height:0;line-height:1.2">${ok?'✅':'👁'}</div>
+    <div class="pres ${ok?'good':'bad'}">${ok?(v.fails?`Lo lograste en el intento ${v.attempts.length}`:'¡A la primera!'):'Viste la respuesta'}</div>
     <div class="porig"><small>Tu interpretación</small>${esc(PR.es)}</div>
-    <div class="porig"><small class="psm"><span>Frase original</span><button class="pspk sm" data-pspk aria-label="Escuchar la frase"><svg class="i" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button></small><span class="psent" style="font-size:inherit;padding:0;text-align:left">${diffOrigHtml(res)}</span></div>
-    ${res.perfect?'':`<div class="porig"><small>Lo que dijiste</small><span class="pyou" style="text-align:left">${diffYouHtml(res)}</span></div>`}
+    <div class="porig"><small class="psm"><span>Frase original</span><button class="pspk sm" data-pspk aria-label="Escuchar la frase">${VOLSVG}</button></small><span class="psent" style="font-size:inherit;padding:0;text-align:left">${ok?esc(s):diffOrigHtml(d)}</span></div>
+    ${vzLog(PR.log3,'Lo que reconoció el micrófono')}
     <div class="pbtns"><button class="btn alt" data-pagain>Repetir frase</button><button class="btn" data-pnext>Siguiente frase</button></div>`;
   }
   $('#pracBody').innerHTML=h;
-  const inp=$('#pIn');if(inp){inp.focus();inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();($('#pracBody [data-pchk]')||$('#pracBody [data-pdone2]'))?.click()}})}
-}
-function pracCheck(){
-  const v=($('#pIn')?.value||'').trim();if(!v){$('#pIn')?.focus();return}
-  const d=wordDiff(PR.ss[PR.i],v);
-  if(PR.step===1){if(d.perfect){PR.step=2;drawPrac();toast('¡Bien leída!')}else{drawPrac(d);const i=$('#pIn');i.value=v}}
-  else{PR.step=4;PR.done++;drawPrac(d)}
+  if(st===1||st===3)vzBind();
+  if(st===2){const t=$('#pEs');t.focus();t.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#pracBody [data-pdone2]').click()}})}
+  if(st===4&&!PR.vz.revealed)setTimeout(()=>{if(PR&&PR.step===4)sayLang(s,'en')},350);
 }
 $('#pracClose').onclick=closePractice;
-$('#pracSkip').onclick=()=>nextSentence();
-$('#pracBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!PR)return;
-  if('pspk' in b.dataset){
+$('#pracSkip').onclick=()=>{PR?.vzStop?.();nextSentence()};
+$('#pracBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!PR)return;const d=b.dataset;
+  if('pspk' in d){
     if(b.classList.contains('on')){try{speechSynthesis.cancel()}catch(e){}b.classList.remove('on');return}
     document.querySelectorAll('#pracBody .pspk.on').forEach(x=>x.classList.remove('on'));
     const u=sayLang(PR.ss[PR.i],'en');if(u){b.classList.add('on');const off=()=>b.classList.remove('on');u.onend=off;u.onerror=off}return}
-  if('pchk' in b.dataset){pracCheck();return}
-  if(b.dataset.pgo){PR.step=+b.dataset.pgo;drawPrac();return}
-  if('pdone2' in b.dataset){const v=($('#pIn')?.value||'').trim();if(!v){$('#pIn').focus();return}PR.es=v;PR.step=3;drawPrac();return}
-  if('ppeek' in b.dataset){const p=$('#pPeek');p.hidden=!p.hidden;b.textContent=p.hidden?'Ver la frase otra vez':'Ocultar la frase';return}
-  if('pagain' in b.dataset){PR.step=1;PR.es='';drawPrac();return}
-  if('pnext' in b.dataset){nextSentence();return}
+  if('vzmic' in d){vzOpen();return}
+  if('vzready' in d){PR.vzStop?.();vzCheck();return}
+  if('vzhint' in d){const v=PR.vz,L=vzLeft(v);if(!L.length)return;v.rev.push(L[0]);$('#vzDiff').innerHTML=vzDiff(vzNorm(v.last),v.goal,v.rev);vzExtras();return}
+  if('vzhintsay' in d){const v=PR.vz,g=vzSplit(v.goal),L=vzLeft(v).filter(i=>!v.spk.includes(i));let words;
+    if(L.length){v.spk.push(L[0]);words=[g[L[0]]]}else words=v.spk.map(i=>g[i]);if(words.length)sayLang(words.join(', '),'en',.85);vzExtras();return}
+  if('vzreveal' in d){vzDone(true);return}
+  if('pdone2' in d){const v=($('#pEs')?.value||'').trim();if(!v){$('#pEs').focus();return}PR.es=v;PR.step=3;drawPrac();return}
+  if('ppeek' in d){const p=$('#pPeek');p.hidden=!p.hidden;b.textContent=p.hidden?'Ver la frase otra vez':'Ocultar la frase';return}
+  if('pagain' in d){PR.step=1;PR.es='';drawPrac();return}
+  if('pnext' in d){nextSentence();return}
 });
 $('#bPrac').onclick=()=>startPractice();
 async function pracFromLib(){
