@@ -1399,7 +1399,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.20-f';
+const APP_V='2026.12.20-g';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
@@ -2502,7 +2502,7 @@ function drawPrac(){
     <div class="pbtns"><button class="btn" data-pdone2>Listo</button></div>
     <button class="plink" data-ppeek>Ver la frase otra vez</button>`;
   }else if(st===3){
-    h+=`<div class="vz-title">Dilo en inglés</div><div class="psrow"><div class="vz-estext">${esc(PR.es)}</div><button class="pspk" data-pspk aria-label="Escuchar la frase en inglés">${VOLSVG}</button></div>${vzHtml()}`;
+    h+=`<div class="vz-title">Dilo en inglés</div><div class="psrow"><button class="pspk" data-pspk aria-label="Escuchar la frase en inglés" style="margin-top:0">${VOLSVG}</button></div>${vzHtml()}`;
   }else{
     const v=PR.vz,ok=!v.revealed,d=wordDiff(s,(v.attempts.filter(x=>x.ok).pop()||v.attempts[v.attempts.length-1]||{t:''}).t);
     h+=`<div class="vz-res ${ok?'vz-good':'vz-badx'}" style="min-height:0;line-height:1.2">${ok?'✅':'👁'}</div>
