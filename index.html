@@ -1046,6 +1046,17 @@ sheet.addEventListener('click',async e=>{
   if(d.sayw){say(d.sayw,.95);return}
   if(d.wlook){sheetDict(d.wlook,dictCtx);return}
   if(d.wopen){const n=notes.find(x=>x.id===d.wopen);if(n)sheetDict(n.word,n.ctx||'');return}
+  if(d.udnew!=null&&'udnew' in d){const k=d.udnew;const e=DICT&&DICT[k];sheetUdict(k,null,e?{ipa:e[0],es:[...new Set(e[1].map(x=>String(x[1]).replace(/\([^)]*\)/g,'').replace(/\s+/g,' ').trim()).filter(x=>x&&!/\.\.\.|…/.test(x)))].slice(0,3).join('\n')}:{});return}
+  if(d.udedit){sheetUdict('',d.udedit);return}
+  if('udback' in d){sheetDict(udFrom,dictCtx);return}
+  if('udsave' in d){const w=($('#udW').value||'').replace(/\s+/g,' ').trim(),es=($('#udEs').value||'').split('\n').map(x=>x.trim()).filter(Boolean);
+    if(!w){$('#udW').focus();return}if(!es.length){$('#udEs').focus();toast('Escribe al menos una traducción');return}
+    const k=udKey(w);let n=d.udsave?[...UDICT.values()].find(x=>x.id===d.udsave):null;
+    const other=UDICT.get(k);if(other&&other!==n){if(n){await rmNote(n.id)}n=other}
+    if(!n)n={id:uid(),book:'__global',type:'udict',created:Date.now()};
+    Object.assign(n,{key:k,word:w,es,ipa:($('#udIpa').value||'').trim().replace(/^\/|\/$/g,''),note:($('#udNote').value||'').trim()});
+    await putNote(n);await loadUdict();toast('Guardado en tu diccionario');sheetDict(w,dictCtx);return}
+  if(d.uddel){await rmNote(d.uddel);await loadUdict();toast('Eliminado de tu diccionario');sheetDict(udFrom,dictCtx);return}
   if('mkcards' in d){if(dictCur)makeCards(dictCur,dictCtx);return}
   if('gocards' in d){closeSheet();startReview();return}
   if(d.sayw){sayLang(d.sayw,'en');return}
@@ -1399,7 +1410,7 @@ async function collectEpubs(dir,path){
 }
 const canDir=()=>!inFrame&&'showDirectoryPicker' in window;
 const chromeV=()=>(navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||'';
-const APP_V='2026.12.20-g';
+const APP_V='2026.12.22-a';
 function sheetAdd(){
   const on=driveOn(),del=lsGet('lector-borrar-orig',false)&&on;
   openSheet('add',head('Añadir libros')+`<p class="small" style="margin:0 0 4px">Versión ${APP_V} · <button data-errs style="min-height:28px;min-width:0;padding:0;color:var(--acc);font-size:13px">Registro de errores</button></p>
@@ -1565,17 +1576,43 @@ function sentenceAt(a,b){
   const k=post.search(/[.!?…]/);if(k>=0)en=b+k+1;
   return t.slice(st,en).replace(/\s+/g,' ').trim();
 }
+/* diccionario propio: palabras o expresiones que agregas o corriges tú (se sincronizan con Drive) */
+let UDICT=new Map();
+async function loadUdict(){UDICT=new Map((await S.all('notes').catch(()=>[])).filter(n=>n.type==='udict').map(n=>[n.key,n]))}
+const udKey=t=>String(t||'').toLowerCase().replace(/[‘’]/g,"'").replace(/\s+/g,' ').trim();
+function sheetUdict(word,id,pre){
+  const n=id?UDICT.get(id)||[...UDICT.values()].find(x=>x.id===id):null;const p=pre||{};
+  openSheet('udict',head(n?'Editar en tu diccionario':'Agregar al diccionario')+`
+  <div class="opt"><span>Palabra o expresión en inglés</span><input type="search" id="udW" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(n?.word||word||'')}"></div>
+  <div class="opt"><span>Traducción · una por línea</span><textarea id="udEs" style="min-height:90px" placeholder="Ej.: darse cuenta&#10;caer en cuenta">${esc(n?n.es.join('\n'):(p.es||''))}</textarea></div>
+  <div class="opt"><span>Pronunciación (opcional)</span><input type="search" id="udIpa" autocomplete="off" spellcheck="false" placeholder="Ej.: fɪɡɚ aʊt" value="${esc(n?.ipa||p.ipa||'')}"></div>
+  <div class="opt"><span>Nota o ejemplo (opcional)</span><textarea id="udNote" style="min-height:60px">${esc(n?.note||'')}</textarea></div>
+  <div class="acts2" style="margin-top:12px"><button class="btn" data-udsave="${esc(n?.id||'')}">Guardar</button>${n?`<button class="btn alt danger" data-uddel="${esc(n.id)}">${IC.trash}Eliminar</button>`:`<button class="btn alt" data-udback>Cancelar</button>`}</div>`);
+  setTimeout(()=>$(word?'#udEs':'#udW')?.focus(),250);
+}
+let udFrom='';
 async function sheetDict(text,ctx){
   dictCtx=ctx||'';
   const raw=text.replace(/[‘’]/g,"'").replace(/\s+/g,' ').trim().replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu,'');
   if(!raw){toast('Selecciona una palabra');return}
   openSheet('dict',head(raw)+'<p class="small">Cargando diccionario…</p>');
   try{await loadDict()}catch(e){openSheet('dict',head(raw)+`<p>El diccionario no está disponible en esta versión de la app.</p><div class="say"><button data-say="${esc(raw)}">${SPK}Escuchar</button></div>`);return}
+  udFrom=raw;await loadUdict();
   const low=raw.toLowerCase();const words=low.split(' ');
   let key=null;for(const c of (words.length===1?lemmas(low):[low]))if(DICT[c]){key=c;break}
-  let html='';
+  let ukey=null;for(const c of (words.length===1?[low,...lemmas(low)]:[udKey(low)]))if(UDICT.has(c)){ukey=c;break}
+  let html='';const U=ukey?UDICT.get(ukey):null;
+  if(U){
+    html+=`<p class="pos">Tu definición${ukey!==low?' · '+esc(U.word):''}</p>${U.ipa?`<div class="dw"><span class="ipa">/${esc(U.ipa)}/</span><span class="sp">Se pronuncia: <b>${esc(respell(U.ipa))}</b></span></div>`:''}
+    <ul class="sen">${U.es.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>${U.note?`<p class="quote" style="font-size:15px">${esc(U.note)}</p>`:''}
+    <div class="say"><button data-udedit="${esc(U.id)}">${IC.edit}Editar</button></div>`;
+    if(!key){dictCur={word:raw,lemma:U.key,ipa:U.ipa||'',es:U.es.slice(0,2).join('; ')};
+      const saved=notes.some(n=>n.type==='word'&&n.lemma===U.key);
+      html+=`<div class="say"><button data-say="${esc(raw)}">${SPK}Escuchar</button><button data-say="${esc(raw)}" data-slow>Despacio</button></div>
+      ${B?`<div id="mkBox"></div><div class="acts2" style="margin-top:12px"><button class="btn${saved?' alt':''}" data-wsave ${saved?'disabled':''}>${saved?'✓ En Mis palabras':'Guardar en Mis palabras'}</button></div>`:''}`}
+  }
   if(key){
-    const [ipa,ss]=DICT[key];const g={};for(const [p,es,en] of ss)(g[p]=g[p]||[]).push([es,en]);
+    const [ipa,ss]=DICT[key];if(U)html+='<p class="pos" style="margin-top:14px">Del diccionario</p>';const g={};for(const [p,es,en] of ss)(g[p]=g[p]||[]).push([es,en]);
     const order=[...POSO.filter(p=>g[p]),...Object.keys(g).filter(p=>!POSO.includes(p))];
     dictCur={word:raw,lemma:key,ipa,es:ss.slice(0,2).map(x=>x[1]).join('; ')};
     const saved=notes.some(n=>n.type==='word'&&n.lemma===key);
@@ -1584,13 +1621,15 @@ async function sheetDict(text,ctx){
     <div class="dw">${ipa?`<span class="ipa">/${esc(ipa)}/</span><span class="sp">Se pronuncia: <b>${esc(respell(ipa))}</b></span>`:''}</div>
     <div class="say"><button data-say="${esc(raw)}">${SPK}Escuchar</button><button data-say="${esc(raw)}" data-slow>Despacio</button>${key!==low?`<button data-say="${esc(key)}">${SPK}${esc(key)}</button>`:''}</div>
     ${order.map(p=>`<p class="pos">${esc(POSN[p]||p)}</p><ul class="sen">${g[p].map(([es,en])=>`<li>${esc(es)}${en?`<span>${esc(en)}</span>`:''}</li>`).join('')}</ul>`).join('')}
+    ${U?'':`<button class="plink" style="display:block;margin:0 auto" data-udnew="${esc(key)}">Agregar mi propia traducción</button>`}
     ${B?`<div id="mkBox"></div>`:''}
     ${B?`<div class="acts2" style="margin-top:12px"><button class="btn${saved?' alt':''}" data-wsave ${saved?'disabled':''}>${saved?'✓ En Mis palabras':'Guardar en Mis palabras'}</button></div>`:''}`;
-  }else{
+  }else if(!U){
     dictCur=null;
     html+=`<div class="say"><button data-say="${esc(raw)}">${SPK}Escuchar</button><button data-say="${esc(raw)}" data-slow>Despacio</button></div>`;
+    html+=`<button class="btn full" data-udnew="${esc(raw)}" style="margin:6px 0 4px">+ Agregar ${words.length>1?'esta expresión':'esta palabra'} al diccionario</button>`;
     if(words.length>1){const ws=[...new Set(words.map(w=>w.replace(/^[^\p{L}']+|[^\p{L}']+$/gu,'')).filter(Boolean))];html+=`<p class="small">Toca una palabra para traducirla:</p><div class="wchips">${ws.map(w=>`<button data-wlook="${esc(w)}">${esc(w)}</button>`).join('')}</div>`}
-    else html+='<p>No está en el diccionario sin conexión. Puedes escuchar cómo se pronuncia.</p>';
+    else html+='<p class="small">No está en el diccionario sin conexión. Puedes agregarla con tu traducción.</p>';
   }
   if(dictCtx)html+=`<p class="pos">En el libro</p><p class="quote" style="font-size:16px">${esc(dictCtx)}</p><div class="say"><button data-say="${esc(dictCtx)}">${SPK}Escuchar la frase</button><button data-say="${esc(dictCtx)}" data-slow>Despacio</button></div>`;
   html+='<p class="small" style="margin-top:14px">Diccionario sin conexión basado en Wiktionary (en-es-en-Dic, Apache 2.0) y fonética de ipa-dict (MIT). La pronunciación aproximada es orientativa; el sonido usa la voz en inglés de tu teléfono.</p>';
@@ -1798,7 +1837,7 @@ async function doSync(){
   const lmap=new Map(ln.map(n=>[n.id,n]));
   for(const n of ln){const r=NN[n.id];if(!r||(n.t||0)>(r.t||0))NN[n.id]=n}
   for(const id of Object.keys(NN)){
-    if(tomb[id]||!local.has(NN[id].book)){delete NN[id];if(lmap.has(id))await S.del('notes',id);continue}
+    if(tomb[id]||!local.has(NN[id].book)&&NN[id].book!=='__global'){delete NN[id];if(lmap.has(id))await S.del('notes',id);continue}
     const l=lmap.get(id);if(!l||(NN[id].t||0)>(l.t||0)){await S.put('notes',NN[id]);changed=true}
   }
   // carpetas
